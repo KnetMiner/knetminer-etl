@@ -331,7 +331,7 @@ class NeoLoaderConfig:
 
 async def async_pg_jsonl_neo_loader (
 	pg_jsonl_source: str|Path|TextIO|Iterable[Any]|None,
-	neo_driver: neo4j.AsyncDriver,
+	neo_driver: neo4j.AsyncDriver|Callable[[], neo4j.AsyncDriver],
 	do_nodes: bool  = True,
 	do_edges: bool = True,
 	config: NeoLoaderConfig = NeoLoaderConfig(),
@@ -368,7 +368,9 @@ async def async_pg_jsonl_neo_loader (
 	both `do_nodes` and `do_edges` are set, the `pg_jsonl_source` can't be neither an iterator 
 	nor None/stdin.
 
-	- `neo_driver`: the Neo4j async driver to use for loading the data.
+	- `neo_driver`: the Neo4j async driver to use for loading the data, or a factory that creates
+	a new driver within the same event loop where this function is being executed. The latter is recommended 
+	if you start from a sync context (or a different event loop), as you can avoid cross-event loop issues.
 
 	- `do_nodes`, `do_edges`: whether to load nodes and edges, respectively. You can choose to load node definitions
 	or edge definitions only, which can be useful for testing or to have more incremental updates in a SnakeMake
@@ -619,59 +621,66 @@ async def async_pg_jsonl_neo_loader (
 
 	n_nodes = n_edges = 0
 
-	if not do_nodes:
-		log.info ( f"pg_jsonl_neo_loader(), do_nodes not set, skipping nodes loading" )
-	elif is_nodes_done_flag:
-		log.info ( f"pg_jsonl_neo_loader(), node done file \"{done_base_path}.nodes\" exists, skipping nodes loading" )
-	else:
-		# Zap the database before use
-		if do_delete_db: await _neo_delete_graph ( neo_driver )
-		log.info ( f"|== Loading Nodes" )
-		progress_logger.log_message_template = "%d knowledge graph nodes loaded"
-		# See the async_reader_helper docstring on why we need the async flavour of this helper
-		# when the reader is async.
-		n_nodes = await async_reader_helper (
-			lambda src: main_loop ( src, is_nodes_mode = True, batch_loader = nodes_load ),
-			pg_jsonl_source
-		)
-		log.info ( f"|== Nodes loading completed, Indexing nodes by ID" )
-		await nodes_index ()
-		log.info ( f"|== A total of {n_nodes} node(s) loaded." )
+	# Get the neo driver
+	is_driver_factory = callable( neo_driver )
+	if is_driver_factory: neo_driver = neo_driver ()
 
-	# And now the edges
-	#
-	if not do_edges:
-		log.info ( f"pg_jsonl_neo_loader(), do_edges not set, skipping edges loading" )
-	elif is_edges_done_flag and is_nodes_done_flag:
-		# Edge loading must happen anyway if the nodes have just been reloaded
-		# Unfortunately, this won't work in a rule checking .edges only, but we have it just in case
-		log.info ( f"pg_jsonl_neo_loader(), edge done file \"{done_base_path}.edges\" exists, skipping edges loading" )
-	else:
-		log.info ( f"|== Loading Edges" )
+	try:
+		if not do_nodes:
+			log.info ( f"pg_jsonl_neo_loader(), do_nodes not set, skipping nodes loading" )
+		elif is_nodes_done_flag:
+			log.info ( f"pg_jsonl_neo_loader(), node done file \"{done_base_path}.nodes\" exists, skipping nodes loading" )
+		else:
+			# Zap the database before use
+			if do_delete_db: await _neo_delete_graph ( neo_driver )
+			log.info ( f"|== Loading Nodes" )
+			progress_logger.log_message_template = "%d knowledge graph nodes loaded"
+			# See the async_reader_helper docstring on why we need the async flavour of this helper
+			# when the reader is async.
+			n_nodes = await async_reader_helper (
+				lambda src: main_loop ( src, is_nodes_mode = True, batch_loader = nodes_load ),
+				pg_jsonl_source
+			)
+			log.info ( f"|== Nodes loading completed, Indexing nodes by ID" )
+			await nodes_index ()
+			log.info ( f"|== A total of {n_nodes} node(s) loaded." )
 
-		# Rewind as needed
-		if do_nodes:
-			if isinstance ( pg_jsonl_source, Iterable ) and not isinstance ( pg_jsonl_source, (str, Path) ):
-				try:
-					# This is mainly to cover lists passed by tests, an iterable can be restarted by getting its
-					# iterator.
-					pg_jsonl_source = iter ( pg_jsonl_source )
-				except Exception as ex:
-					raise ValueError ( f"pg_jsonl_neo_loader(), failed to get an iterator from the source for edge loading: {ex}", cause = ex )
-			elif source_has_seek:
-				try:
-					pg_jsonl_source.seek ( 0 )
-				except IOError as ex:
-					raise IOError ( f"pg_jsonl_neo_loader(), failed to rewind the source for edge loading: {ex}", cause = ex )
+		# And now the edges
+		#
+		if not do_edges:
+			log.info ( f"pg_jsonl_neo_loader(), do_edges not set, skipping edges loading" )
+		elif is_edges_done_flag and is_nodes_done_flag:
+			# Edge loading must happen anyway if the nodes have just been reloaded
+			# Unfortunately, this won't work in a rule checking .edges only, but we have it just in case
+			log.info ( f"pg_jsonl_neo_loader(), edge done file \"{done_base_path}.edges\" exists, skipping edges loading" )
+		else:
+			log.info ( f"|== Loading Edges" )
 
-		# Restart the progress logger from 0 edges and with a new message
-		progress_logger.reset ()
-		progress_logger.log_message_template = "%d knowledge graph edges loaded" 
-		n_edges = await async_reader_helper (
-			lambda src: main_loop ( src, is_nodes_mode = False, batch_loader = edges_load ),
-			pg_jsonl_source
-		)
-		log.info ( f"|== A total of {n_edges} edge(s) loaded." )
+			# Rewind as needed
+			if do_nodes:
+				if isinstance ( pg_jsonl_source, Iterable ) and not isinstance ( pg_jsonl_source, (str, Path) ):
+					try:
+						# This is mainly to cover lists passed by tests, an iterable can be restarted by getting its
+						# iterator.
+						pg_jsonl_source = iter ( pg_jsonl_source )
+					except Exception as ex:
+						raise ValueError ( f"pg_jsonl_neo_loader(), failed to get an iterator from the source for edge loading: {ex}", cause = ex )
+				elif source_has_seek:
+					try:
+						pg_jsonl_source.seek ( 0 )
+					except IOError as ex:
+						raise IOError ( f"pg_jsonl_neo_loader(), failed to rewind the source for edge loading: {ex}", cause = ex )
+
+			# Restart the progress logger from 0 edges and with a new message
+			progress_logger.reset ()
+			progress_logger.log_message_template = "%d knowledge graph edges loaded" 
+			n_edges = await async_reader_helper (
+				lambda src: main_loop ( src, is_nodes_mode = False, batch_loader = edges_load ),
+				pg_jsonl_source
+			)
+			log.info ( f"|== A total of {n_edges} edge(s) loaded." )
+	finally:
+		if is_driver_factory: await neo_driver.close ()
 
 	log.info ( f"|==== pg_jsonl_neo_loader(), a total of {n_nodes + n_edges} element(s) loaded. All done!" )
 
@@ -680,7 +689,7 @@ async def async_pg_jsonl_neo_loader (
 
 def pg_jsonl_neo_loader (
 	pg_jsonl_source: str|Path|TextIO|Iterable[Any]|None,
-	neo_driver: neo4j.AsyncDriver,
+	neo_driver: neo4j.AsyncDriver|Callable[[], neo4j.AsyncDriver],
 	do_nodes = True,
 	do_edges = True,
 	config: NeoLoaderConfig = NeoLoaderConfig(),

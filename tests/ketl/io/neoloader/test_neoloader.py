@@ -5,12 +5,11 @@ import os
 import random
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 import neo4j
 import pytest
 from assertpy import assert_that
-from conftest import create_async_neo_driver
 from testcontainers.neo4j import Neo4jContainer
 
 from ketl.io.neoloader import (NeoLoaderConfig, NeoLoaderPropertyConfig,
@@ -33,10 +32,10 @@ def create_multiple_multi_value_config() -> NeoLoaderConfig:
 
 @pytest.mark.integration
 def test_nodes_loading ( 
-	pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver 
+	pg_data: tuple[ list[ dict ], list[ dict ] ], async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver 
 ):
 	"""
-	Tests for :py:func:`ketl.pg_jsonl_neo_loader()`.
+	Tests for :func:`pg_jsonl_neo_loader()`.
 
 	This also tests the addition of the common node label.
 	"""
@@ -44,12 +43,11 @@ def test_nodes_loading (
 	pg_nodes = pg_data[ 0 ]
 	pg_nodes_str = "\n".join ( json.dumps ( node ) for node in pg_nodes )
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
 	config = create_multiple_multi_value_config ()
 
 	n_nodes = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_nodes_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = False,
 		config = config
 	)
@@ -78,7 +76,7 @@ def test_nodes_loading (
 
 @pytest.mark.integration
 def test_edges_loading ( 
-	pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver
+	pg_data: tuple[ list[ dict ], list[ dict ] ], async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver
 ):
 	"""
 	Tests for :py:func:`ketl.pg_jsonl_neo_loader()` with edges.
@@ -90,13 +88,11 @@ def test_edges_loading (
 	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
 	pg_all_str = pg_nodes_str + "\n" + pg_edges_str
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	# Load both the nodes and the edges. Not only is this necessary, but it also verifies that 
 	# the loader can do both in one invocation.
 	n_edges = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_all_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = True,
 		# As for the nodes, initially test the simplest multi-valued mode
 		config = create_multiple_multi_value_config ()
@@ -146,7 +142,7 @@ def test_edges_loading (
 def test_loading_from_file ( 
 	pg_data: tuple[ list[ dict ], list[ dict ] ], 
 	tmp_path: Path,
-	neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver
+	async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver
 ):
 	"""
 	Tests loading from a file (the other tests uses in-memory data).
@@ -160,11 +156,9 @@ def test_loading_from_file (
 	tmp_input_path = tmp_path / "neo-loader-test-pg.jsonl"
 	tmp_input_path.write_text ( pg_all_str )
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	n_nodes = pg_jsonl_neo_loader (
 		pg_jsonl_source = tmp_input_path,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = True
 	)
 
@@ -173,14 +167,12 @@ def test_loading_from_file (
 
 @pytest.mark.integration
 def test_large_input_nodes ( 
-	neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver, 
+	async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver, 
 	input_size: int = 50000, label = "TestNode"
 ):
 	"""
 	Tests the loading of a large no of noes. This is also used by :func:`test_large_graph()`
 	"""
-
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
 
 	# The input is a stream and not a file, the internal reader is flexible with various input sources
 	nodes_stream = ( 
@@ -189,7 +181,7 @@ def test_large_input_nodes (
 	)
 	n_nodes = pg_jsonl_neo_loader (
 		pg_jsonl_source = nodes_stream,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = False
 	)
 
@@ -215,7 +207,7 @@ def test_large_input_nodes (
 
 @pytest.mark.integration
 def test_large_graph ( 
-	neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver,
+	async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver,
 	nodes_input_size = 25000, node_label = "LargeGraphNode",
 	edges_input_size: int = 50000, edge_type = "TEST_EDGE"
 ):
@@ -225,7 +217,7 @@ def test_large_graph (
 	"""
 
 	# First, reuse the large node test
-	test_large_input_nodes ( neo4j_container, neo_driver, nodes_input_size, node_label )
+	test_large_input_nodes ( async_neo_driver_factory, neo_driver, nodes_input_size, node_label )
 
 	# Then do the same for edges
 	edges_stream = ( edge for edge in (
@@ -236,10 +228,9 @@ def test_large_graph (
 		for i in range ( edges_input_size )
 	))
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
 	n_edges = pg_jsonl_neo_loader ( 
 		pg_jsonl_source = edges_stream,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = False, do_edges = True
 	)
 
@@ -247,7 +238,7 @@ def test_large_graph (
 
 
 @pytest.mark.integration
-def test_multi_value_mode_single ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+def test_multi_value_mode_single ( pg_data: tuple[ list[ dict ], list[ dict ] ], async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver ):
 	"""
 	Tests a few properties set to work in :class:`NeoLoaderPropertyConfig.MultiValueMode.SINGLE` mode.
 	"""
@@ -260,11 +251,9 @@ def test_multi_value_mode_single ( pg_data: tuple[ list[ dict ], list[ dict ] ],
 	pg_nodes = pg_data[ 0 ]
 	pg_nodes_str = [ json.dumps ( node ) for node in pg_nodes ]
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	n_nodes = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_nodes_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = False,
 		config = config
 	)
@@ -304,7 +293,7 @@ def test_multi_value_mode_single ( pg_data: tuple[ list[ dict ], list[ dict ] ],
 				
 
 @pytest.mark.integration
-def test_multi_value_mode_single_fails_for_multi_values ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+def test_multi_value_mode_single_fails_for_multi_values ( pg_data: tuple[ list[ dict ], list[ dict ] ], async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver ):
 	"""
 	Tests that when a property is set to :class:`NeoLoaderPropertyConfig.MultiValueMode.SINGLE` mode, the loading fails for multi-value instances of that property.
 	"""
@@ -317,8 +306,6 @@ def test_multi_value_mode_single_fails_for_multi_values ( pg_data: tuple[ list[ 
 	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
 	pg_all_str = pg_nodes_str + "\n" + pg_edges_str
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	config = create_multiple_multi_value_config ()
 	config.property_configs[ property_id ] = NeoLoaderPropertyConfig ( multi_value_mode = NeoLoaderPropertyConfig.MultiValueMode.SINGLE )
 
@@ -328,13 +315,13 @@ def test_multi_value_mode_single_fails_for_multi_values ( pg_data: tuple[ list[ 
 	).raises ( ValueError )\
 	.when_called_with (
 		pg_jsonl_source = pg_all_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		config = config
 	).matches ( f"multiple values aren't allowed for property '{property_id}'" )
 
 
 @pytest.mark.integration
-def test_multi_value_mode_auto ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+def test_multi_value_mode_auto ( pg_data: tuple[ list[ dict ], list[ dict ] ], async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver ):
 	"""
 	Tests the default multi-value mode :class:`NeoLoaderPropertyConfig.MultiValueMode.AUTO`
 
@@ -346,11 +333,9 @@ def test_multi_value_mode_auto ( pg_data: tuple[ list[ dict ], list[ dict ] ], n
 	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
 	pg_all_str = pg_nodes_str + "\n" + pg_edges_str
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	n_elements = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_all_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = True
 	)
 
@@ -388,7 +373,7 @@ def test_multi_value_mode_auto ( pg_data: tuple[ list[ dict ], list[ dict ] ], n
 
 
 @pytest.mark.integration
-def test_multi_value_mode_string_join ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+def test_multi_value_mode_string_join ( pg_data: tuple[ list[ dict ], list[ dict ] ], async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver ):
 	"""
 	Tests that link_notes are joined into a single string, with the " / " separator
 	"""
@@ -405,11 +390,9 @@ def test_multi_value_mode_string_join ( pg_data: tuple[ list[ dict ], list[ dict
 	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
 	pg_all_str = pg_nodes_str + "\n" + pg_edges_str
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	n_elements = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_all_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = True,
 		config = config
 	)
@@ -447,7 +430,7 @@ def test_multi_value_mode_string_join ( pg_data: tuple[ list[ dict ], list[ dict
 
 
 @pytest.mark.integration
-def test_null_properties_ignored ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+def test_null_properties_ignored ( pg_data: tuple[ list[ dict ], list[ dict ] ], async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver ):
 	"""
 	Tests that properties with None or empty list values in the input aren't stored in the database.
 	"""
@@ -473,11 +456,9 @@ def test_null_properties_ignored ( pg_data: tuple[ list[ dict ], list[ dict ] ],
 	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
 	pg_all_str = pg_nodes_str + "\n" + pg_edges_str
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	n_elements = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_all_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = True
 	)
 
@@ -530,7 +511,7 @@ def test_null_properties_ignored ( pg_data: tuple[ list[ dict ], list[ dict ] ],
 )
 def test_done_file_creation ( 
 	pg_data: tuple[ list[ dict ], list[ dict ] ], 
-	neo4j_container: Neo4jContainer,
+	async_neo_driver_factory: Callable[[], neo4j.AsyncDriver],
 	tmp_path: Path,
 	is_nodes_only: bool
 ):
@@ -542,12 +523,10 @@ def test_done_file_creation (
 	pg_all = pg_nodes if is_nodes_only else pg_nodes + pg_edges
 	pg_all = [ json.dumps ( elem ) for elem in pg_all ]
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	done_file_base_path = tmp_path / "done-flag-test"
 	n_elements = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_all,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = not is_nodes_only,
 		done_base_path = done_file_base_path
 	)
@@ -566,7 +545,7 @@ def test_done_file_creation (
 
 def test_done_file_nodes_only ( 
 	pg_data: tuple[ list[ dict ], list[ dict ] ], 
-	neo4j_container: Neo4jContainer,
+	async_neo_driver_factory: Callable[[], neo4j.AsyncDriver],
 	tmp_path: Path,
 ):
 	"""
@@ -581,14 +560,12 @@ def test_done_file_nodes_only (
 	pg_nodes_str = "\n".join ( json.dumps ( node ) for node in pg_nodes )
 	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
-
 	done_file_path = tmp_path / "done-flag-test.done.nodes"
 	done_file_path.touch ()
 
 	n_elements = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_nodes_str + "\n" + pg_edges_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = False,
 		done_base_path = done_file_path
 	)
@@ -598,7 +575,7 @@ def test_done_file_nodes_only (
 
 def test_done_file_all_pg ( 
 	pg_data: tuple[ list[ dict ], list[ dict ] ], 
-	neo4j_container: Neo4jContainer,
+	async_neo_driver_factory: Callable[[], neo4j.AsyncDriver],
 	tmp_path: Path,
 ):
 	"""
@@ -611,23 +588,20 @@ def test_done_file_all_pg (
 	pg_nodes_str = "\n".join ( json.dumps ( node ) for node in pg_nodes )
 	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
 
-	async_neo_driver = create_async_neo_driver ( neo4j_container )
 	# Nodes need to be there, so that the edge loading doesn't fail upon missing nodes.
 	pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_nodes_str + "\n" + pg_edges_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = False
 	)
 
 	done_file_base_path = tmp_path / "done-flag-test.done"
 	Path ( str ( done_file_base_path ) + ".nodes" ).touch ()
 
-	# We need a new driver, cause the sync loader creates a new event loop
-	async_neo_driver = create_async_neo_driver ( neo4j_container )
 	# Then, this should do the edges only (correctly)
 	n_elements = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_nodes_str + "\n" + pg_edges_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = True,
 		done_base_path = Path ( str ( done_file_base_path ) + ".edges" )
 	)
@@ -636,10 +610,9 @@ def test_done_file_all_pg (
 		.is_equal_to ( len ( pg_edges ) )
 	
 	# Also tests edges aren't reloaded now
-	async_neo_driver = create_async_neo_driver ( neo4j_container )
 	n_elements = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_nodes_str + "\n" + pg_edges_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = True,
 		done_base_path = Path ( str ( done_file_base_path ) + ".edges" )
 	)
@@ -656,7 +629,7 @@ def test_done_file_all_pg (
 )
 def test_retry_edge_collisions ( 
 	pg_data: tuple[ list[ dict ], list[ dict ] ],
-	neo4j_container: Neo4jContainer,
+	async_neo_driver_factory: Callable[[], neo4j.AsyncDriver],
 	do_fail: bool
 ):
 	"""
@@ -715,6 +688,9 @@ def test_retry_edge_collisions (
 			self.is_retry_done = True
 			return self.MockSession ( self.real_driver.session ( **config ), self )
 
+		async def close ( self ) -> None:
+			await self.real_driver.close ()
+
   ### The test 
 	# 
 
@@ -723,21 +699,25 @@ def test_retry_edge_collisions (
 	pg_edges_str = [ json.dumps ( edge ) for edge in pg_edges ]
 
 	# Nodes go with the regular driver
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
 	pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_nodes_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = False
 	)
 
-	# Then the edges with the mock driver
-	mock_driver = MockNeoDriver ( create_async_neo_driver ( neo4j_container ), n_attempts = 2 )
+	# Then the edges with the mock driver. As for the regular driver, this needs to be created via
+	# a factory, so that the loader can create it inside its own event loop. We keep a reference to
+	# it for the final checks.
+	mock_driver: MockNeoDriver | None = None
+	def mock_driver_factory () -> MockNeoDriver:
+		nonlocal mock_driver
+		mock_driver = MockNeoDriver ( async_neo_driver_factory (), n_attempts = 2 )
+		return mock_driver
 
 	# Defaults retry params are too time-consuming
 	config = NeoLoaderConfig ( 
 		max_transaction_retries = 3, max_retry_pause = timedelta ( seconds = 3 )
 	)
-
 
 	# If do_fail, expect an exception up here
 	if do_fail:
@@ -747,7 +727,7 @@ def test_retry_edge_collisions (
 		).raises ( neo4j.exceptions.TransientError )\
 		.when_called_with (
 			pg_jsonl_source = pg_edges_str,
-			neo_driver = mock_driver,
+			neo_driver = mock_driver_factory,
 			do_nodes = False, do_edges = True,
 			config = config
 		).matches ( "Simulated transaction collision" )
@@ -756,7 +736,7 @@ def test_retry_edge_collisions (
   # Else, it must succeed as usually
 	n_edges = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_edges_str,
-		neo_driver = mock_driver,
+		neo_driver = mock_driver_factory,
 		do_nodes = False, do_edges = True,
 		config = config
 	)
@@ -767,7 +747,7 @@ def test_retry_edge_collisions (
 
 
 @pytest.mark.integration
-def test_do_delete_db ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+def test_do_delete_db ( pg_data: tuple[ list[ dict ], list[ dict ] ], async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver ):
 	"""
 	Tests the loader with the do_delete_db flag, which wipes out the DB before loading.
 	"""
@@ -775,7 +755,7 @@ def test_do_delete_db ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_cont
 	# Create a DB
 	node_label, edge_type = "DeletionTestNode", "deletion-test-link"
 	test_large_graph (
-		neo4j_container, neo_driver,
+		async_neo_driver_factory, neo_driver,
 		nodes_input_size = 2500, node_label = node_label,
 		edges_input_size = 3000, edge_type = edge_type 
 	)
@@ -786,10 +766,9 @@ def test_do_delete_db ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_cont
 	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
 	pg_all_str = pg_nodes_str + "\n" + pg_edges_str
 
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
 	n_elements = pg_jsonl_neo_loader (
 		pg_jsonl_source = pg_all_str,
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = True, do_edges = True,
 		do_delete_db = True
 	)
@@ -808,12 +787,10 @@ def test_do_delete_db ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_cont
 
 
 @pytest.mark.integration
-def test_do_delete_db_inconsistent_use ( neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+def test_do_delete_db_inconsistent_use ( async_neo_driver_factory: Callable[[], neo4j.AsyncDriver], neo_driver: neo4j.Driver ):
 	"""
 	Verifies that the loader fails when `(do_delete_db, do_nodes, do_edges) = (True, False, True)`
 	"""
-
-	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
 
 	# The input is irrelevant, the check must fail before reading anything
 	assert_that (
@@ -822,7 +799,7 @@ def test_do_delete_db_inconsistent_use ( neo4j_container: Neo4jContainer, neo_dr
 	).raises ( ValueError )\
 	.when_called_with (
 		pg_jsonl_source = "",
-		neo_driver = async_neo_driver,
+		neo_driver = async_neo_driver_factory,
 		do_nodes = False, do_edges = True,
 		do_delete_db = True
 	).matches ( "Can't delete the DB when loading the edges only" )
@@ -862,7 +839,6 @@ def test_loader_cli (
 
 	cfg_path = 	Path ( os.path.dirname ( __file__ ) + "/../../../resources/test-config.yml" )\
 		.absolute ()
-
 
 	# And now, the real thing
 	args = [

@@ -68,27 +68,24 @@ def neo4j_container() -> Generator[ Neo4jContainer, None, None ]:
 		yield container
 
 
-def create_async_neo_driver ( neo4j_container: Neo4jContainer ) -> neo4j.AsyncDriver:
+@pytest.fixture ( scope = "session" )
+def async_neo_driver_factory ( neo4j_container: Neo4jContainer ) -> neo4j.AsyncDriver:
 	"""
-	Returns a new async Neo4j driver connected to the test container.
+	Returns a factory that creates an async driver when needed.
 
-	**WARNING**: yes, there is a reason why this is an helper to be invoked in all the tests
-	needing it, **and not a fixture**: the async driver needs to be created inside the event loop of the test, 
-	and not in the fixture's setup. Otherwise, we get hard-to-fix conflicts between the event loop created
-	by the test fixture and the one that the test itself might create, directly or indirectly, via the code 
-	under test.
-	
-	For instance, this was happening with :func:`pg_jsonl_neo_loader()`, which does async I/O with the driver, 
-	and tests were failing with something like "got Future <Future pending> attached to a different loop".
-
-	TODO: Move to a utils module
+	This is passed to consumers like :func:`pg_jsonl_neo_loader()`, so that their async implementation 
+	can create a new driver in the same event loop where they run. This is important to avoid
+	conflicts between async objects crossing event loops.
 	"""
-	url = neo4j_container.get_connection_url()
-	driver = neo4j.AsyncGraphDatabase.driver ( 
-		url,
-		auth = ( neo4j_container.username, neo4j_container.password )
-	)
-	return driver
+	def create_async_driver () -> neo4j.AsyncDriver:
+		url = neo4j_container.get_connection_url()
+		driver = neo4j.AsyncGraphDatabase.driver ( 
+			url,
+			auth = ( neo4j_container.username, neo4j_container.password )
+		)
+		return driver
+
+	return create_async_driver
 
 
 @pytest.fixture ( scope = "session" )
