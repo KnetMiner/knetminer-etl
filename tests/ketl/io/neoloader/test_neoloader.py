@@ -813,6 +813,19 @@ def test_do_delete_db_inconsistent_use ( neo4j_container: Neo4jContainer, neo_dr
 	Verifies that the loader fails when `(do_delete_db, do_nodes, do_edges) = (True, False, True)`
 	"""
 
+	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
+
+	# The input is irrelevant, the check must fail before reading anything
+	assert_that (
+		pg_jsonl_neo_loader,
+		"Loader fails when deleting the DB with edges-only loading"
+	).raises ( ValueError )\
+	.when_called_with (
+		pg_jsonl_source = "",
+		neo_driver = async_neo_driver,
+		do_nodes = False, do_edges = True,
+		do_delete_db = True
+	).matches ( "Can't delete the DB when loading the edges only" )
 
 
 
