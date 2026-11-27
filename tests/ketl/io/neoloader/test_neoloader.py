@@ -14,7 +14,7 @@ from conftest import create_async_neo_driver
 from testcontainers.neo4j import Neo4jContainer
 
 from ketl.io.neoloader import (NeoLoaderConfig, NeoLoaderPropertyConfig,
-                               pg_jsonl_neo_loader, pg_jsonl_neo_loader_cli)
+                               pg_jsonl_neo_loader, pg_jsonl_neo_loader_cli, neo_delete_graph)
 
 log = logging.getLogger ( __name__ )
 
@@ -882,3 +882,55 @@ def pg_data ( request ) -> tuple[ list[ dict ], list[ dict ] ]:
 
 	return pg_nodes, pg_edges
 
+@pytest.mark.integration
+def test_neo_delete_graph ( neo_driver: neo4j.Driver ):
+	"""
+	Tests :func:`neo_delete_graph()`.
+
+	WARNING: this wipes the whole (session-scoped) test DB. This is harmless for the other tests, 
+	since they create their own data (with prefixed IDs) and verify it straight away.
+	"""
+
+	# Above the default IN TRANSACTIONS batch size (1000), so that multiple batches are exercised
+	n_nodes = 2500
+	n_edges = 3000
+
+	def count_all () -> tuple[ int, int ]:
+		with neo_driver.session() as session:
+			n_db_nodes = session.run ( "MATCH (n) RETURN count(n) AS count" ).single () [ "count" ]
+			n_db_edges = session.run ( "MATCH ()-[r]->() RETURN count(r) AS count" ).single () [ "count" ]
+		return n_db_nodes, n_db_edges
+
+	# Creates a bunch of nodes and relationships
+	with neo_driver.session() as session:
+		session.run ( 
+			"""
+			UNWIND range ( 0, $n_nodes - 1 ) AS i
+			CREATE (:DeleteTestNode { id: 'del-test:N' + i })
+			""",
+			n_nodes = n_nodes
+		).consume ()
+		session.run ( "CREATE INDEX del_test_node_id IF NOT EXISTS FOR (n:DeleteTestNode) ON (n.id)" ).consume ()
+		session.run ( "CALL db.awaitIndexes()" ).consume ()
+		session.run (
+			"""
+			UNWIND range ( 0, $n_edges - 1 ) AS i
+			MATCH (a:DeleteTestNode { id: 'del-test:N' + ( i % $n_nodes ) }),
+			      (b:DeleteTestNode { id: 'del-test:N' + ( ( i + 1 ) % $n_nodes ) })
+			CREATE (a)-[:DELETE_TEST_LINK { id: 'del-test:E' + i }]->(b)
+			""",
+			n_nodes = n_nodes, n_edges = n_edges
+		).consume ()
+
+	# Check the DB is not empty (pre-condition). Other tests might have left data, hence >=
+	n_db_nodes, n_db_edges = count_all ()
+	assert_that ( n_db_nodes, "Test nodes were created (pre-condition)" ).is_greater_than_or_equal_to ( n_nodes )
+	assert_that ( n_db_edges, "Test edges were created (pre-condition)" ).is_greater_than_or_equal_to ( n_edges )
+
+	# Delete them
+	neo_delete_graph ( neo_driver )
+
+	# Check the DB is empty
+	n_db_nodes, n_db_edges = count_all ()
+	assert_that ( n_db_edges, "No edges are left after the deletion" ).is_equal_to ( 0 )
+	assert_that ( n_db_nodes, "No nodes are left after the deletion" ).is_equal_to ( 0 )

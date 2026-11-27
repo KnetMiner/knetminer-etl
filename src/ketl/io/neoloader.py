@@ -18,6 +18,8 @@ TODO: for future documentation, see some related work (last update, 20260410):
 - [Parallel Spark Neo4j Loader](https://github.com/neo4j-field/neo4j-parallel-spark-loader), interesting, focuses
 on ingesting from Spark DFs. We aim at mapping to PG first and then loading, but TODO: we should test our loader
 with a DF as source.
+
+===> TODO: we always use the default/home database, without any option to specify a different one.
 """
 
 import argparse
@@ -191,7 +193,7 @@ def _multi_value_processor_single ( pg_values: list[T], pg_element_id: str, pg_p
 
 def _multi_value_processor_multi ( pg_values: list[T], pg_element_id: str, pg_property_id: str ) -> list[T]:
 	"""
-	Multi Value mode processor for the SINGLE mode. This is used in 
+	Multi Value mode processor for the MULTIPLE mode. This is used in 
 	:attr:`NodeLoaderPropertyConfig.multi_value_mode`, see there for details.
 	"""
 	if len ( pg_values ) == 1: return pg_values
@@ -740,7 +742,7 @@ def pg_jsonl_neo_loader_cli ( args: list[str], do_sys_exit: bool = True ) -> Non
 	"""
 	A CLI wrapper for the NeoLoader.
 
-	See :func:`ketl.async_pg_jsonl_neo_loader` for details.
+	See :func:`async_pg_jsonl_neo_loader` for details.
 
 	`do_sys_exit` is mostly for testing, when set, the function exits with the appropriate status code, 
 	otherwise, it just returns the status code.
@@ -913,6 +915,36 @@ def _parse_pg_elem_property (
 		raise RuntimeError ( 
 			f"Error processing property '{prop_id}' in element '{elem_id}' with value {pg_value}: {ex}", ex 
 		)
+
+
+def neo_delete_graph ( neo_driver: neo4j.Driver ) -> None:
+	"""
+	Helper to clean a database. It just sends queries that deletes all relationships and all nodes
+	WARNING: of course, you've to think twice before shooting this.
+
+	TODO: never used or tested
+	"""
+	cy_edges = """
+	MATCH () - [r] -> ()
+	CALL (r) {
+  	DETACH DELETE r
+	}
+	IN TRANSACTIONS
+	"""
+	cy_nodes = """
+	MATCH (n)
+	CALL (n) {
+		DETACH DELETE n
+	}
+	IN TRANSACTIONS	
+	"""
+	log.warning ( "Deleting the database" )
+	for type, cypher in ( "edges", cy_edges ), ( "nodes", cy_nodes ):
+		log.info ( f"Deleting {type}" )
+		with neo_driver.session () as session:
+			session.run ( cypher)
+		log.info ( f"{type} deletion completed" )
+	log.info ( "Database cleaning completed" )
 
 
 if __name__ == "__main__":
