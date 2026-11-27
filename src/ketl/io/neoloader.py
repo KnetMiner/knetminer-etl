@@ -332,10 +332,11 @@ class NeoLoaderConfig:
 async def async_pg_jsonl_neo_loader (
 	pg_jsonl_source: str|Path|TextIO|Iterable[Any]|None,
 	neo_driver: neo4j.AsyncDriver,
-	do_nodes = True,
-	do_edges = True,
+	do_nodes: bool  = True,
+	do_edges: bool = True,
 	config: NeoLoaderConfig = NeoLoaderConfig(),
-	done_base_path: str|Path|None = None
+	done_base_path: str|Path|None = None,
+	do_delete_db: bool = False
 ) -> int:
 	"""
 	Loads a JSONL/PG file (see :func:`ketl.pg_df_2_pg_jsonl`) into a Neo4j database, through the provided driver.
@@ -379,6 +380,10 @@ async def async_pg_jsonl_neo_loader (
 	This is useful in SnakeMake pipelines and alike, to tell a rule that the loading is done. When nodes loading 
 	is completed, `{base_path}.nodes` is created and `{base_path}.edges is created when the edges are loaded, 
 	which means you can continue a previous loading from the edges only. Being flag files, their content is irrelevant.
+
+	- `do_delete_db`: if true, the database is deleted before creating nodes. **IT IS NOT** touched when creating 
+	edges, since this would completely break the two-pass logic explained above An error is raised when this flag 
+	is set and `do_nodes` is not.
 	
 	**Note**: if `done_base_path` is given, there are other behaviours that are triggered:
 	* '.nodes' or '.edges' trailers are removed from the parameter. That's because workflows like SnakeMake
@@ -583,6 +588,11 @@ async def async_pg_jsonl_neo_loader (
 				f"pg_jsonl_neo_loader(), attempt to load both nodes and edges with a non-rewindable source."
 				+ " Pass me a string, a path or a rewindable file-like object."
 			)
+
+	if do_delete_db and not do_nodes and do_edges:
+		raise ValueError (
+			f"pg_jsonl_neo_loader(), Can't delete the DB when loading the edges only, to prevent an obvious mistake"
+		)
 		
 	# Some more initialisation
 	#
@@ -614,6 +624,8 @@ async def async_pg_jsonl_neo_loader (
 	elif is_nodes_done_flag:
 		log.info ( f"pg_jsonl_neo_loader(), node done file \"{done_base_path}.nodes\" exists, skipping nodes loading" )
 	else:
+		# Zap the database before use
+		if do_delete_db: await _neo_delete_graph ( neo_driver )
 		log.info ( f"|== Loading Nodes" )
 		progress_logger.log_message_template = "%d knowledge graph nodes loaded"
 		# See the async_reader_helper docstring on why we need the async flavour of this helper
@@ -672,7 +684,8 @@ def pg_jsonl_neo_loader (
 	do_nodes = True,
 	do_edges = True,
 	config: NeoLoaderConfig = NeoLoaderConfig(),
-	done_base_path: str|Path|None = None
+	done_base_path: str|Path|None = None,
+	do_delete_db: bool = False
 ) -> int:
 	"""
 	Loads a JSONL/PG file (see :func:`ketl.pg_df_2_pg_jsonl`) into a Neo4j database, through the provided driver.
@@ -697,7 +710,7 @@ def pg_jsonl_neo_loader (
 		future = executor.submit ( 
 			asyncio.run,
 			async_pg_jsonl_neo_loader (
-				pg_jsonl_source, neo_driver, do_nodes, do_edges, config, done_base_path
+				pg_jsonl_source, neo_driver, do_nodes, do_edges, config, done_base_path, do_delete_db
 			)				
 		)
 		return future.result()
@@ -917,9 +930,11 @@ def _parse_pg_elem_property (
 		)
 
 
-def neo_delete_graph ( neo_driver: neo4j.Driver ) -> None:
+async def _neo_delete_graph ( neo_driver: neo4j.AsyncDriver ) -> None:
 	"""
-	Helper to clean a database. It just sends queries that deletes all relationships and all nodes
+	Helper used by func:`async_pg_jsonl_neo_loader` to clean the database before loading new data.
+	It just sends queries that delete all relationships and all nodes
+
 	WARNING: of course, you've to think twice before shooting this.
 
 	TODO: never used or tested
@@ -941,8 +956,8 @@ def neo_delete_graph ( neo_driver: neo4j.Driver ) -> None:
 	log.warning ( "Deleting the database" )
 	for type, cypher in ( "edges", cy_edges ), ( "nodes", cy_nodes ):
 		log.info ( f"Deleting {type}" )
-		with neo_driver.session () as session:
-			session.run ( cypher)
+		async with neo_driver.session () as session:
+			await session.run ( cypher)
 		log.info ( f"{type} deletion completed" )
 	log.info ( "Database cleaning completed" )
 

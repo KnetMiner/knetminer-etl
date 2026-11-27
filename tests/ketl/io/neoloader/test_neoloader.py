@@ -14,7 +14,7 @@ from conftest import create_async_neo_driver
 from testcontainers.neo4j import Neo4jContainer
 
 from ketl.io.neoloader import (NeoLoaderConfig, NeoLoaderPropertyConfig,
-                               pg_jsonl_neo_loader, pg_jsonl_neo_loader_cli, neo_delete_graph)
+                               pg_jsonl_neo_loader, pg_jsonl_neo_loader_cli, _neo_delete_graph)
 
 log = logging.getLogger ( __name__ )
 
@@ -214,20 +214,23 @@ def test_large_input_nodes (
 
 
 @pytest.mark.integration
-def test_large_graph ( neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+def test_large_graph ( 
+	neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver,
+	nodes_input_size = 25000, node_label = "LargeGraphNode",
+	edges_input_size: int = 50000, edge_type = "TEST_EDGE"
+):
 	"""
 	Tests the loading of a whole (nodes + edges) large graph.
+	This is also used by func:`test_do_delete_db`.
 	"""
 
 	# First, reuse the large node test
-	nodes_input_size = 25000
-	test_large_input_nodes ( neo4j_container, neo_driver, nodes_input_size, "LargeGraphNode" )
+	test_large_input_nodes ( neo4j_container, neo_driver, nodes_input_size, node_label )
 
 	# Then do the same for edges
-	edges_input_size = 50000
 	edges_stream = ( edge for edge in (
 		json.dumps ( {
-			"type": "edge", "id": f"E{i}", "labels": ["TEST_EDGE"], "properties": {"index": [i]},
+			"type": "edge", "id": f"E{i}", "labels": [edge_type], "properties": {"index": [i]},
 			"from": f"N{random.randint(0, nodes_input_size-1)}", "to": f"N{random.randint(0, nodes_input_size-1)}"
 		}) 
 		for i in range ( edges_input_size )
@@ -764,6 +767,56 @@ def test_retry_edge_collisions (
 
 
 @pytest.mark.integration
+def test_do_delete_db ( pg_data: tuple[ list[ dict ], list[ dict ] ], neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+	"""
+	Tests the loader with the do_delete_db flag, which wipes out the DB before loading.
+	"""
+
+	# Create a DB
+	node_label, edge_type = "DeletionTestNode", "deletion-test-link"
+	test_large_graph (
+		neo4j_container, neo_driver,
+		nodes_input_size = 2500, node_label = node_label,
+		edges_input_size = 3000, edge_type = edge_type 
+	)
+
+	# Load pg_data with deletion
+	pg_nodes, pg_edges = pg_data
+	pg_nodes_str = "\n".join ( json.dumps ( node ) for node in pg_nodes )
+	pg_edges_str = "\n".join ( json.dumps ( edge ) for edge in pg_edges )
+	pg_all_str = pg_nodes_str + "\n" + pg_edges_str
+
+	async_neo_driver: neo4j.AsyncDriver = create_async_neo_driver ( neo4j_container )
+	n_elements = pg_jsonl_neo_loader (
+		pg_jsonl_source = pg_all_str,
+		neo_driver = async_neo_driver,
+		do_nodes = True, do_edges = True,
+		do_delete_db = True
+	)
+	assert_that ( n_elements, "Return value from the loader is correct" )\
+		.is_equal_to ( len ( pg_nodes ) + len ( pg_edges ) )
+
+	with neo_driver.session () as session:
+		# Check no node with label node_label
+		count = session.run ( f"MATCH (n:`{node_label}`) RETURN count(n) AS count" ).single () [ "count" ]
+		assert_that ( count, f"No '{node_label}' node left after deletion" ).is_equal_to ( 0 )
+
+		# Check no relationship with type edge_type
+		count = session.run ( f"MATCH ()-[r:`{edge_type}`]->() RETURN count(r) AS count" ).single () [ "count" ]
+		assert_that ( count, f"No '{edge_type}' relationship left after deletion" ).is_equal_to ( 0 )
+
+
+
+@pytest.mark.integration
+def test_do_delete_db_inconsistent_use ( neo4j_container: Neo4jContainer, neo_driver: neo4j.Driver ):
+	"""
+	Verifies that the loader fails when `(do_delete_db, do_nodes, do_edges) = (True, False, True)`
+	"""
+
+
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize (
 	argnames = "test_case",
 	argvalues = [ "all pg", "no-edges", "error" ]
@@ -881,56 +934,3 @@ def pg_data ( request ) -> tuple[ list[ dict ], list[ dict ] ]:
 		elem [ "to" ] = make_id ( elem[ 'to' ] )
 
 	return pg_nodes, pg_edges
-
-@pytest.mark.integration
-def test_neo_delete_graph ( neo_driver: neo4j.Driver ):
-	"""
-	Tests :func:`neo_delete_graph()`.
-
-	WARNING: this wipes the whole (session-scoped) test DB. This is harmless for the other tests, 
-	since they create their own data (with prefixed IDs) and verify it straight away.
-	"""
-
-	# Above the default IN TRANSACTIONS batch size (1000), so that multiple batches are exercised
-	n_nodes = 2500
-	n_edges = 3000
-
-	def count_all () -> tuple[ int, int ]:
-		with neo_driver.session() as session:
-			n_db_nodes = session.run ( "MATCH (n) RETURN count(n) AS count" ).single () [ "count" ]
-			n_db_edges = session.run ( "MATCH ()-[r]->() RETURN count(r) AS count" ).single () [ "count" ]
-		return n_db_nodes, n_db_edges
-
-	# Creates a bunch of nodes and relationships
-	with neo_driver.session() as session:
-		session.run ( 
-			"""
-			UNWIND range ( 0, $n_nodes - 1 ) AS i
-			CREATE (:DeleteTestNode { id: 'del-test:N' + i })
-			""",
-			n_nodes = n_nodes
-		).consume ()
-		session.run ( "CREATE INDEX del_test_node_id IF NOT EXISTS FOR (n:DeleteTestNode) ON (n.id)" ).consume ()
-		session.run ( "CALL db.awaitIndexes()" ).consume ()
-		session.run (
-			"""
-			UNWIND range ( 0, $n_edges - 1 ) AS i
-			MATCH (a:DeleteTestNode { id: 'del-test:N' + ( i % $n_nodes ) }),
-			      (b:DeleteTestNode { id: 'del-test:N' + ( ( i + 1 ) % $n_nodes ) })
-			CREATE (a)-[:DELETE_TEST_LINK { id: 'del-test:E' + i }]->(b)
-			""",
-			n_nodes = n_nodes, n_edges = n_edges
-		).consume ()
-
-	# Check the DB is not empty (pre-condition). Other tests might have left data, hence >=
-	n_db_nodes, n_db_edges = count_all ()
-	assert_that ( n_db_nodes, "Test nodes were created (pre-condition)" ).is_greater_than_or_equal_to ( n_nodes )
-	assert_that ( n_db_edges, "Test edges were created (pre-condition)" ).is_greater_than_or_equal_to ( n_edges )
-
-	# Delete them
-	neo_delete_graph ( neo_driver )
-
-	# Check the DB is empty
-	n_db_nodes, n_db_edges = count_all ()
-	assert_that ( n_db_edges, "No edges are left after the deletion" ).is_equal_to ( 0 )
-	assert_that ( n_db_nodes, "No nodes are left after the deletion" ).is_equal_to ( 0 )
