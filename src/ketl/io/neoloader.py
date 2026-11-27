@@ -794,6 +794,7 @@ def pg_jsonl_neo_loader_cli ( args: list[str], do_sys_exit: bool = True ) -> Non
 	parser.add_argument ( "--no-nodes", "-n", help = "Skip nodes (default: loads them). WARNING: edges MUST refer to existing nodes", action = "store_true" )
 	parser.add_argument ( "--no-edges", "-e", help = "Skip edges (default: loads them).", action = "store_true")
 	parser.add_argument ( "--done-path", "-f", help = "Base path for the flag file indicating nodes/edges were loaded (.nodes/.edges are appended)", metavar = "<base path>" )
+	parser.add_argument ( "--delete-db", "-z", help = "Deletes the DB before loading nodes (default: disabled, WARNING).", action = "store_true")
 	parser.add_argument ( "--config", "-c", help = "Path to the configuration file, allows for fine-tuning, see examples in /tests/resources", metavar = "<path>" )
 
 	parser.add_argument ('--help', '-h', action = "store_true", help="Shows this help message and exits (with status 2)" )
@@ -845,7 +846,8 @@ def pg_jsonl_neo_loader_cli ( args: list[str], do_sys_exit: bool = True ) -> Non
 			do_edges = not parsed_args.no_edges,
 			do_nodes = not parsed_args.no_nodes,
 			done_base_path = parsed_args.done_path,
-			config = config
+			config = config,
+			do_delete_db = parsed_args.delete_db
 		)
 		asyncio.run ( run_loader_and_close_driver ( loader_call, neo_driver ) )
 		
