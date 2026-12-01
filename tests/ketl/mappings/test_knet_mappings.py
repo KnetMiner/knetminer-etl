@@ -1,17 +1,17 @@
 import json
 
+import pytest
 from assertpy import assert_that
 from pyspark.sql import SparkSession
-import pytest
-
-from ketl.core import ConstantTripleMapper, GraphProperty, GraphTriple, PGElementType, ValueConverter
-from ketl.io.core import pg_df_2_pg_jsonl, triples_2_pg_df
-from ketl.tabmap.core import ColumnTripleMapper, ColumnValueMapper, SparkDataFrameMapper
 
 import ketl.helpers as khelpers
-import ketl.tabmap.helpers as tbhelpers
-
 import ketl.mappings.knetminer as knetmaps
+import ketl.tabmap.helpers as tbhelpers
+from ketl.core import (ConstantTripleMapper, GraphProperty, GraphTriple,
+                       PGElementType, ValueConverter)
+from ketl.io.core import pg_df_2_pg_jsonl, triples_2_pg_df
+from ketl.tabmap.core import (ColumnTripleMapper, ColumnValueMapper,
+                              SparkDataFrameMapper)
 
 vconverter = ValueConverter.get_default ()
 

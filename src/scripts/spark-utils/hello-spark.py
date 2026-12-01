@@ -7,8 +7,9 @@
 # TODO: pyspark already has examples, in lib/python3.14/site-packages/pyspark/examples/
 # so, not sure we should keep this
 #
-from pyspark.sql import SparkSession
 import pyspark.sql.functions as F
+from pyspark.sql import SparkSession
+
 
 def main ():
 	size = 1000

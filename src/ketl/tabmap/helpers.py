@@ -7,9 +7,9 @@ from typing import Any
 
 from ketl.core import (ConstantTripleMapper, GraphTriple, ValueConverter,
                        ValueMapper)
-from ketl.tabmap.core import ColumnValueMapper, RowTripleMapper, RowValueMapper, SparkDataFrameMapperBase
+from ketl.tabmap.core import (ColumnValueMapper, RowTripleMapper,
+                              RowValueMapper, SparkDataFrameMapperBase)
 
-from pyspark.sql import DataFrame
 
 def row_value_mapper ( 
 	fun: Callable [ [ dict[ str, Any ] ], Any|None ]

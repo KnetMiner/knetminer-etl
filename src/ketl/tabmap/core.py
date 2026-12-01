@@ -213,7 +213,6 @@ class SparkDataFrameMapperBase ( ABC ):
 		Template method to do the mapping to triples. The public interface for this is 
 		:meth:`map`.
 		"""
-		pass
 
 	def map ( self, df: DataFrame, out_path: str | None = None ) -> DataFrame:
 		"""

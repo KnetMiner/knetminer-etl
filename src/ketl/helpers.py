@@ -11,6 +11,7 @@ import pandas as pd
 from ketl.core import (ConstantTripleMapper, GraphTriple, PropertyMapperMixin,
                        ValueConverter)
 
+
 @cache
 def type_triple_mapper ( type_value: str ) -> ConstantTripleMapper:
 	"""

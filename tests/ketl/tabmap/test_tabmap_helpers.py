@@ -2,22 +2,20 @@
 Some of the most basic helpers are tested in test_tabmap_core, additional ones are tested here.
 """
 
-import io
-
-from assertpy import assert_that
-
-from ketl.core import GraphProperty
-import ketl.helpers as khelpers
-import ketl.tabmap.helpers as tbhelpers
-
-from pyspark.sql import DataFrame, SparkSession
-import pytest
-
-from ketl.tabmap.core import ColumnTripleMapper, ColumnValueMapper, GenericTabFileMapper, SparkDataFrameMapper, SparkDataFrameMapperBase
-
-from brandizpyes.io import dump_output
 
 import tempfile
+
+import pytest
+from assertpy import assert_that
+from brandizpyes.io import dump_output
+from pyspark.sql import DataFrame, SparkSession
+
+import ketl.helpers as khelpers
+import ketl.tabmap.helpers as tbhelpers
+from ketl.core import GraphProperty
+from ketl.tabmap.core import (ColumnTripleMapper, ColumnValueMapper,
+                              GenericTabFileMapper, SparkDataFrameMapper,
+                              SparkDataFrameMapperBase)
 
 
 @pytest.mark.integration

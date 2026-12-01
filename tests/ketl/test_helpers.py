@@ -1,9 +1,10 @@
-from assertpy import assert_that
 import pandas as pd
 import pytest
+from assertpy import assert_that
 
-from ketl.core import GraphTriple, ValueConverter
 import ketl.helpers as khelpers
+from ketl.core import ValueConverter
+
 
 def test_pd_triples_by_id ():
 	test_triples_pd_df = pd.DataFrame ( [

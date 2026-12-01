@@ -3,12 +3,12 @@ Mappers and helpers for common types used in KnetMiner.
 """
 
 from enum import StrEnum
-
-from ketl.core import ConstantTripleMapper
-from ketl.tabmap.core import ColumnValueMapper, RowTripleMapper, RowValueMapper, SparkDataFrameMapper, SparkDataFrameMapperBase
-import ketl.tabmap.helpers as tbhelpers
-
 from functools import cache
+
+import ketl.tabmap.helpers as tbhelpers
+from ketl.core import ConstantTripleMapper
+from ketl.tabmap.core import ColumnValueMapper, RowTripleMapper, RowValueMapper
+
 
 def create_accession_tabmapper (
 	acc_source_mapper: str|RowValueMapper, acc_mapper: str|RowValueMapper

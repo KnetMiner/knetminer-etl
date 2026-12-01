@@ -25,7 +25,6 @@ with a DF as source.
 import argparse
 import asyncio
 import concurrent
-from functools import cache
 import importlib
 import json
 import logging
@@ -36,6 +35,7 @@ from collections.abc import KeysView
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
+from functools import cache
 from itertools import islice
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterable, TextIO, TypeVar

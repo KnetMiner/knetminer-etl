@@ -13,7 +13,7 @@ from assertpy import assert_that
 from testcontainers.neo4j import Neo4jContainer
 
 from ketl.io.neoloader import (NeoLoaderConfig, NeoLoaderPropertyConfig,
-                               pg_jsonl_neo_loader, pg_jsonl_neo_loader_cli, _neo_delete_graph)
+                               pg_jsonl_neo_loader, pg_jsonl_neo_loader_cli)
 
 log = logging.getLogger ( __name__ )
 
