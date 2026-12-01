@@ -2,7 +2,7 @@
 
 KnetMiner ETL tools for Knowledge Graph building.
 
-In this project, you'll find a set of tools that we (will) use to build the KnetMiner knowledge graphs, in the form of Neo4j databases.
+In this project, you'll find a set of tools that we (will) use to build the KnetMiner knowledge graphs, in the form of Neo4j databases. That said, the project is independent on any specific application, and can be used to develop ETL pipelines in use cases similar to KnetMiner.
 
 The project provides with helpers to transform and map various data source formats (eg, CSV, JSON, RDF) into labelled property graphs (LPGs).
 
