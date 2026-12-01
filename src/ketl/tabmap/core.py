@@ -4,7 +4,7 @@ Tabular/CSV mapping tools for KnetMiner ETLs
 
 import logging
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Iterator
+from typing import Any, Dict, Iterator, override
 
 import pandas as pd
 from pyspark.sql import DataFrame, SparkSession
@@ -98,6 +98,7 @@ class RowTripleMapper ( RowValueMapper, PropertyMapperMixin ):
 		super().__init__ ()
 		self._init ( property )
 
+	@override
 	def triple ( self, triple_id: str, row_dict: dict [ str, Any ], converter: ValueConverter = None ) -> GraphTriple | None:
 		"""
 		Builds a :class:`ketl.GraphTriple` for this row, based on the value returned by :meth:`value()`.

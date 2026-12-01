@@ -9,7 +9,7 @@ import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Callable
+from typing import Any, Callable, override
 
 from pyspark.sql import DataFrame
 from pyspark.sql.types import DataType
@@ -18,7 +18,7 @@ from pyspark.sql.types import DataType
 @dataclass ( frozen = True )
 class GraphProperty:
 	"""
-	Core data structure to represent a knowledge graph node or relation property.
+	Core data structure to represent a knowledge graph node property or relationship property.
 
 	
 	# Attributes:
@@ -222,7 +222,7 @@ class ValueMapper ( ABC ):
 		This is useful to add transformations to the mapped value, such as adding a prefix or suffix,
 		setting defaults, ignoring invalid values (by returning None).
 
-		This replaces the initial `value()` method with a new one that
+		This replaces the initial `value()` method with a new one that:
 		- applies the original `value()` to the original input parameters, except the `converter` parameter, if present
 		- then applies `value_wrapper` (possibly, after all previously added wrappers)`
 		- Finally, if the `converter` was given to `value()`, it serialises the value coming from the above chain
@@ -234,7 +234,7 @@ class ValueMapper ( ABC ):
 		See also helper wrappers in :mod:`ketl.helpers`.
 
 		For convenience, this method follows a fluent style, ie, it returns the mapper itself, 
-		so that you can chain it call to the class instantiation and to multiple wrapper definitions.
+		so that you can chain its call to the class instantiation and to multiple wrapper definitions.
 		"""
 		if self._value_wrapper is not None:
 			# We had setup a wrapper before, now we just need to chain
@@ -277,6 +277,17 @@ class PropertyMapperMixin ( ABC ):
 		"""
 		self.property = property
 
+	@abstractmethod
+	def triple ( self, triple_id: str, *args, **kwargs ) -> GraphTriple|None:
+		"""
+		Placeholder to indicate the ability of a property mapper to produce a triple from a 
+		node/relationship ID and possibly a value.
+
+		Similarly to :meth:`ValueMapper.value`, this abstract signature has a generic list of parameter and 
+		overrides should accept `converter:ValueConverter` as last parameter. 
+		"""
+
+
 
 class ConstantTripleMapper ( ValueMapper, PropertyMapperMixin ):
 	"""
@@ -302,6 +313,7 @@ class ConstantTripleMapper ( ValueMapper, PropertyMapperMixin ):
 		self._init ( property )
 		self.constant_value = constant_value
 
+	@override
 	def triple ( self, triple_id: str, converter: ValueConverter = None ) -> GraphTriple | None:
 		"""
 		Does the mapping job, by building a :class:`ketl.GraphTriple` with the constant property/value.
@@ -314,7 +326,8 @@ class ConstantTripleMapper ( ValueMapper, PropertyMapperMixin ):
 		v = self.value ( converter )
 		if v is None: return None # TODO: does it make sense? Should it raise an error instead?
 		return GraphTriple ( triple_id, self.property, v )
-	
+
+	@override
 	def value ( self, converter: ValueConverter = None ) -> Any | None:
 		"""
 		Returns the constant value. Note that, given how `ValueMapper` deals with None and empty values,
