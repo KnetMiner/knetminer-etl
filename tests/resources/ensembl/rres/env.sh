@@ -6,6 +6,7 @@ KETL_PRJ_HOME="$(realpath "$KETL_PRJ_HOME/../../../..")"
 export KETL_PRJ_HOME
 
 export KNET_HOME=/home/data/knetminer
+# TODO: Upgrade, with pyspark 4.3 (introduced in 2026/12), it seems to work fine with JDK 25
 export JAVA_HOME="$KNET_HOME/software/jdk21"
 export NEO4J_HOME="$(realpath "$KETL_PRJ_HOME/../neo4j")"
 
