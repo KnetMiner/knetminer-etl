@@ -226,3 +226,7 @@ logs/
 
 # Test env created with the distro files 
 /spark-test-env/
+
+# CI downloads these and we don't want them versioned
+ci-build-v2/_common.sh
+ci-build-v2/python-poetry/_common.sh
