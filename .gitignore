@@ -10,9 +10,8 @@ __pycache__/
 .Python
 build/
 develop-eggs/
-# TODO: to be decided if this should go to pypi.org, for the moment, we push it on github, ignore it again
-# if needed. TODO: Add 'poetry build' to the CI.
-# dist/
+# TODO: we still have to publish these on pypi.
+dist/
 downloads/
 eggs/
 .eggs/

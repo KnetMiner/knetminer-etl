@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 set -eE -o pipefail
 
-# For the moment, we are publishing upon each commit, since we download distro files straight
-# from github, even if they aren't released yet. TODO: to be changed later.
+# TODO: remove, NOT NEEDED. We initially believed that using the URL dependency
+# git+https://github.com/KnetMiner/knetminer-etl.git in Poetry requires dist/ files, but
+# actually Poetry clones the repo and builds it on its own.
+# So we don't need this, rather, we need: poetry update knetminer-etl on the dependant.
 #
-function stage_build_local
+# The initial '_' in the name disables it (the CI framework ignores it).
+# 
+function _stage_deploy_local
 {
-	stage_build
+	stage_deploy
+
+	# False typically means we aren't in the main branch and we shouldn't do anything
+	is_deploy_mode || return 0
 
 	printf "== Building the distribution files\n"
 	poetry $CI_POETRY_DEFAULT_ARGS build
