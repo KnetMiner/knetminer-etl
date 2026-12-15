@@ -2,13 +2,20 @@
 Helpers used to build tabular source mappers and related entities.
 """
 
+import logging
 from collections.abc import Callable
+from functools import reduce
 from typing import Any
+
+from pyspark.sql import DataFrame
 
 from ketl.core import (ConstantTripleMapper, GraphTriple, ValueConverter,
                        ValueMapper)
+from ketl.spark.utils import df_save
 from ketl.tabmap.core import (ColumnValueMapper, RowTripleMapper,
                               RowValueMapper, SparkDataFrameMapperBase)
+
+log = logging.getLogger ( __name__ )
 
 
 def row_value_mapper ( 
@@ -191,13 +198,30 @@ def df_mappers_chain ( *df_mappers: SparkDataFrameMapperBase ) -> SparkDataFrame
 	
 	class ChainedDFMapper ( SparkDataFrameMapperBase ):
 		def __init__ ( self, mappers: list[SparkDataFrameMapperBase] ):
+			super().__init__ ()
 			self.mappers = mappers
 
-		def _map ( self, df: SparkDataFrameMapperBase ) -> SparkDataFrameMapperBase:
-			df_out = None
-			for mapper in self.mappers:
-				this_df_out = mapper.map ( df )
-				df_out = this_df_out if df_out is None else df_out.union ( this_df_out )
-			return df_out
+		def _map ( self, df: DataFrame ) -> DataFrame:
+			# df is already prepared by map(). We call the inner _map(), not map(), so they
+			# don't prepare (eg, rebalance) it again. We don't touch their rebalance_input either,
+			# since they might be used elsewhere too.
+			return reduce ( DataFrame.union, [ mapper._map ( df ) for mapper in self.mappers ] )
+
+		def map ( self, df: DataFrame, out_path: str | None = None ) -> DataFrame:
+			if not out_path:
+				# Lazy result: we can't know when it'll be consumed, so caching is up to the caller
+				return super().map ( df )
+
+			# The inner mappers read the input multiple times, so let's compute it only once.
+			# We can do it here, since the save makes it an action and then we can unpersist.
+			in_df = self._prepare_input ( df ).cache ()
+			try:
+				triple_df = self._map ( in_df )
+				log.info ( f"Saving mapped data frame to \"{out_path}\"" )
+				df_save ( triple_df, out_path )
+				# Still valid after unpersist(), it's just recomputed if used again
+				return triple_df
+			finally:
+				in_df.unpersist ()
 
 	return ChainedDFMapper ( mappers = list ( df_mappers ) )

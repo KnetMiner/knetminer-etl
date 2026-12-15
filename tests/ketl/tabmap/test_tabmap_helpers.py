@@ -13,6 +13,7 @@ from pyspark.sql import DataFrame, SparkSession
 import ketl.helpers as khelpers
 import ketl.tabmap.helpers as tbhelpers
 from ketl.core import GraphProperty
+from ketl.spark.utils import df_load
 from ketl.tabmap.core import (ColumnTripleMapper, ColumnValueMapper,
                               GenericTabFileMapper, SparkDataFrameMapper,
                               SparkDataFrameMapperBase)
@@ -95,9 +96,36 @@ def test_df_mappers_chain_to_tab_file_mapper (
 		.is_equal_to ( expected_size )
 
 
+@pytest.mark.integration
+def test_df_mappers_chain_save (
+	spark_session: SparkSession,
+	tsv_df: DataFrame,
+	mapper_chain: SparkDataFrameMapperBase
+):
+	"""
+	Tests a mapper chain with an output path, which is the case where the chain caches its
+	input, saves the result and then releases the cache.
+	"""
+	out_path = tempfile.mkdtemp () + "/test_df_mappers_chain_save.parquet"
+	triples_df = mapper_chain.map ( tsv_df, out_path )
+
+	expected_size = 2*3 + 2*3 + 3*3 # genes(name, type) + gos(label, type) + edges(type, from, to)
+
+	saved_df = df_load ( out_path, spark_session )
+	assert_that ( saved_df.count (), "the saved triples have the right size" )\
+		.is_equal_to ( expected_size )
+
+	assert_that ( triples_df, "map() returns the triples when saving" ).is_not_none ()
+	assert_that ( triples_df.count (), "the returned triples are usable after the cache release" )\
+		.is_equal_to ( expected_size )
+
+	cache_manager = spark_session._jsparkSession.sharedState ().cacheManager ()
+	assert_that ( cache_manager.isEmpty (), "the chain released its input cache" ).is_true ()
+
+
 
 @pytest.fixture ( scope = "session" )
-def tsv_data () -> list[list[str]]:
+def tsv_data() -> list[list[str]]:
 	return [ [ "gene name", "accession", "go accession", "go label" ],
 		[ "P53", "ACC001", "GO:0000001", "mitochondrion inheritance" ],
 		[ "TPL", "ACC002", "GO:0000002", "mitochondrial genome maintenance" ],

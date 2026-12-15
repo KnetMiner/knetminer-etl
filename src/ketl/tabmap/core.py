@@ -202,35 +202,64 @@ class SparkDataFrameMapperBase ( ABC ):
 
 	## Attributes
 	- `mapper_name`: a name for this mapper, used in logging and error messages. Defaults to the class name.
+	- `rebalance_input`: see :meth:`with_rebalance_input`. Defaults to True.
 	"""
 
 	def __init__ ( self ):
 		self.mapper_name = self.__class__.__name__
-		
+		self.rebalance_input = True
+
 	@abstractmethod
 	def _map ( self, df: DataFrame ) -> DataFrame:
 		"""
-		Template method to do the mapping to triples. The public interface for this is 
+		Template method to do the mapping to triples. The public interface for this is
 		:meth:`map`.
+
+		Implementations can assume that `df` was already prepared by :meth:`_prepare_input`.
 		"""
+
+	def _prepare_input ( self, df: DataFrame ) -> DataFrame:
+		"""
+		Called by :meth:`map` before :meth:`_map`, to prepare the input data frame.
+
+		By default, if :attr:`rebalance_input` is set, this rebalances the input partitions,
+		using the "rebalance" hint (available since Spark 3.2). This is because Spark sizes
+		partitions based on bytes, so small inputs usually end up in a single partition. That's fine
+		for Spark's native operations, but the mapping is per-row Python code (which Spark can't
+		see the cost of), which in such a case would run on a single core.
+		"""
+		return df.hint ( "rebalance" ) if self.rebalance_input else df
 
 	def map ( self, df: DataFrame, out_path: str | None = None ) -> DataFrame:
 		"""
-		This defaults calls :meth:`_map` and then, if `out_path` isn't void, it saves whatever results 
-		came from the mapping into the specified file. The latter calls :func :`df_save`
+		This defaults calls :meth:`_prepare_input`, then :meth:`_map` and then, if `out_path` isn't void,
+		it saves whatever results came from the mapping into the specified file. The latter calls
+		:func :`df_save`
 
-		**WARNING**: if you provide an output path, then the mapping won't be lazy anymore, the 
+		**WARNING**: if you provide an output path, then the mapping won't be lazy anymore, the
 		result triple DF will actually be materialised and saved.
 
 		TODO: the save functionality was initially in `GenericTabFileMapper`, move the pertinent tests
 		under this class's tests.
 		"""
 
-		triple_df = self._map ( df )
+		triple_df = self._map ( self._prepare_input ( df ) )
 		if not out_path: return triple_df
 
 		log.info ( f"Saving mapped tab file to \"{out_path}\"" )
 		df_save ( triple_df, out_path )
+		return triple_df
+
+
+	def with_rebalance_input ( self, rebalance_input: bool = True ) -> "SparkDataFrameMapperBase":
+		"""
+		If set (default), the input is rebalanced before mapping, see :meth:`_prepare_input`.
+		Disable it if you've already partitioned the input yourself.
+
+		This is a fluent style setter, it returns `self`.
+		"""
+		self.rebalance_input = rebalance_input
+		return self
 
 
 	def with_mapper_name ( self, mapper_name: str ) -> "SparkDataFrameMapperBase":
@@ -384,6 +413,7 @@ class SparkDataFrameMapper ( SparkDataFrameMapperBase ):
 				StructField ( "value", StringType(), True )
 			])
 
+			# Input partitioning is done by map() -> _prepare_input()
 			selected_df = df.select ( *self._row_mapper_keys )
 			out_df = selected_df.mapInPandas ( map_pandas_batch, schema = out_schema )
 
