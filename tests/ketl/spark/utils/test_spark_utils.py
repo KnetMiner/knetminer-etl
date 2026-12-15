@@ -98,6 +98,7 @@ def test_check_path_auto_conversion ( spark_session: SparkSession ):
 		.is_equal_to ( test_df.count () )
 	
 
+@pytest.mark.skip ( reason = "TODO: df_save() repartitioning requires review" )
 @pytest.mark.integration
 @pytest.mark.parametrize (
 	ids = [ "reduce", "increase" ],

@@ -51,7 +51,7 @@ WARNING: probably you need setup as follow before this script:
 
 export JAVA_HOME=...
 module load Python/3.12.3-GCCcore-13.3.0
-<your-virtual-environment>/bin/activate # Do this BEFORE module load
+<your-virtual-environment>/bin/activate # Do this BEFORE module load
 
 With this setup, usually you don't need SPARK_PATH, since it automatically picks the Spark locations
 from the venv.

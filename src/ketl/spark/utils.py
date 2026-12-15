@@ -62,6 +62,10 @@ def df_save (
 	path = df_path ( path )
 	log.info ( f"Saving DataFrame to {path}" )
 
+	"""
+	TODO: Remove. Since Spark 4, we just use hint( "rebalance" )
+	TODO: This also requires you review the use of `target_partition_size`
+
 	size = df_rough_size ( df )
 	new_partitions = df_new_partition_size ( size, target_partition_size )
 	current_partitions = df.rdd.getNumPartitions ()
@@ -74,8 +78,10 @@ def df_save (
 		df = df.repartition ( new_partitions )
 	else:
 		log.debug ( f"Keeping current partition count: {current_partitions}" )
+	"""
 
-	df.write.mode ( "overwrite" ).parquet ( path )
+	# Spark 4 allows for optimising the partitions with this simple way
+	df.hint ( "rebalance" ).write.mode ( "overwrite" ).parquet ( path )
 	log.info ( f"DataFrame saved" )
 	return df
 

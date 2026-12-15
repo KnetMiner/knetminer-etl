@@ -346,7 +346,8 @@ class SparkDataFrameMapper ( SparkDataFrameMapperBase ):
 						k: ( None if pd.isna ( v ) else v )
 						for k, v in zip ( self._row_mapper_keys, selected_row )
 					}
-					log.debug ( f"map_pandas_batches() row_dict: {row_dict}" )
+					if log.isEnabledFor ( logging.DEBUG ):
+						log.debug ( f"map_pandas_batches() row_dict: {row_dict}" )
 
 					try:
 						# The node or relationship ID
