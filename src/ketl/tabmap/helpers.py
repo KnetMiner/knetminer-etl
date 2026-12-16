@@ -205,6 +205,13 @@ def df_mappers_chain ( *df_mappers: SparkDataFrameMapperBase ) -> SparkDataFrame
 			# df is already prepared by map(). We call the inner _map(), not map(), so they
 			# don't prepare (eg, rebalance) it again. We don't touch their rebalance_input either,
 			# since they might be used elsewhere too.
+			#
+			# TODO: This send rows back/forth between Python and Spark for how many times as many
+			# mappers we have. A different approach might be using a single mapInPandas() function, 
+			# which calls the map_pandas_batch() functions in each SparkDataFrameMapper. This can
+			# only work in the case we have SparkDataFrameMapper only as mappers, and requires
+			# the inner map_pandas_batch() is taken out of SparkDataFrameMapper.map()
+			# 
 			return reduce ( DataFrame.union, [ mapper._map ( df ) for mapper in self.mappers ] )
 
 		def map ( self, df: DataFrame, out_path: str | None = None ) -> DataFrame:
@@ -214,7 +221,9 @@ def df_mappers_chain ( *df_mappers: SparkDataFrameMapperBase ) -> SparkDataFrame
 
 			# The inner mappers read the input multiple times, so let's compute it only once.
 			# We can do it here, since the save makes it an action and then we can unpersist.
-			in_df = self._prepare_input ( df ).cache ()
+			in_df = self._prepare_input ( df )
+			do_cache = not in_df.is_cached
+			if do_cache: in_df = in_df.cache ()
 			try:
 				triple_df = self._map ( in_df )
 				log.info ( f"Saving mapped data frame to \"{out_path}\"" )
@@ -222,6 +231,8 @@ def df_mappers_chain ( *df_mappers: SparkDataFrameMapperBase ) -> SparkDataFrame
 				# Still valid after unpersist(), it's just recomputed if used again
 				return triple_df
 			finally:
-				in_df.unpersist ()
+				# Un-cache only if it was cached by us. In this case, this playe nicely with 
+				# rebalance. Else, we don't know if the already in-place cache is still needed
+				if do_cache: in_df.unpersist ()
 
 	return ChainedDFMapper ( mappers = list ( df_mappers ) )
