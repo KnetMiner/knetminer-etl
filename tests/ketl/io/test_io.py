@@ -1,10 +1,17 @@
 import json
 import logging
+import os
+from pathlib import Path
 import pprint
+import random
+import tempfile
 
 import pytest
 from assertpy import assert_that
 from pyspark.sql import SparkSession
+
+from pyspark.sql.types import StringType
+from pyspark.sql.functions import lit
 
 from ketl.core import GraphTriple, PGElementType
 from ketl.io.core import pg_df_2_pg_jsonl, triples_2_pg_df
@@ -220,7 +227,10 @@ class TestPgDf2PgJSONL ():
 				( "N004", ["EmptyNode"], {}, "node" ),
 			]
 			pg_df_schema = [ "id", "labels", "properties", "type" ] # TODO: put in a constant
-			cls.nodes_pg_df = cls.spark_session.createDataFrame ( pg, schema = pg_df_schema )
+			cls.nodes_pg_df = cls.spark_session.createDataFrame ( pg, schema = pg_df_schema )\
+					.withColumn ( "from", lit ( None ).cast ( StringType() ) )\
+					.withColumn ( "to", lit ( None ).cast ( StringType() ) )
+
 		
 		def create_edges_pg_df ():
 			log.info ( "Creating test PG edges DataFrame" )
@@ -244,6 +254,9 @@ class TestPgDf2PgJSONL ():
 
 		cls.jsonl_nodes = jsonl_str_to_list ( pg_df_2_pg_jsonl ( cls.nodes_pg_df ) )
 		cls.jsonl_edges = jsonl_str_to_list ( pg_df_2_pg_jsonl ( cls.edges_pg_df ) )
+
+		cls.all_pg_df = cls.nodes_pg_df.union ( cls.edges_pg_df )
+
 	# /setup_class
 
 
@@ -303,4 +316,27 @@ class TestPgDf2PgJSONL ():
 		e003_descriptions = e003[ "properties" ][ "description" ]
 		assert_that ( e003_descriptions, "Edge E003 has correct 'description' property" )\
 			.contains ( "Inferred relationship" )
+
+
+	def test_save_to_file ( self, tmp_path ):
+		"""
+		Tests that file saving, based on Spark helpers, works
+		"""
+		out_path_str = str ( tmp_path ) + "/ketl-test-pg_jsonl-save.jsonl"
+		pg_df_2_pg_jsonl ( self.all_pg_df, out_path = out_path_str )
+
+		# At the end, it exists and it's a file
+
+		out_path = Path ( out_path_str )
+		assert_that ( out_path, "File exists" ).is_file ()
+
+		# Check the contents
+		saved_json_str = out_path.read_text ()
+		assert_that ( saved_json_str, "File contains expected contents" )\
+			.contains ( 
+				random.choice ( self.jsonl_nodes ) [ "id" ], 
+				random.choice ( self.jsonl_edges ) [ "id" ]
+		)
+
+		
 # /TestPgDf2PgJSONL

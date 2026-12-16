@@ -1,10 +1,14 @@
+import glob
 import json
 import logging
+import shutil
 from typing import TextIO
 
 from brandizpyes.io import dump_output
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
+from pyspark.sql.types import Row
+from pyspark import RDD
 
 from ketl.core import (GraphProperty, JSONBasedValueConverter, PGElementType,
                        ValueConverter)
@@ -137,17 +141,18 @@ def pg_df_2_pg_jsonl (
 	Writes a DataFrame in the JSONL/PG format to a file if `out_path` is provided.
 
 	## Parameters:
-	- pg_df_or_path: when a DataFrame, the input DF in PG-Format (see :func:`ketl.triples_2_pg_df`).
+	- `pg_df_or_path`: when a :class:`DataFrame`, the input DF in PG-Format (see :func:`triples_2_pg_df`).
 		When a string, the path to a Parquet file storing the same kind of data frame, which is loaded
 		through `spark`.
 
-	- spark: when `pg_df_or_path` is a path, the Spark session used to load the Parquet file. So, it 
+	- `spark`: when `pg_df_or_path` is a path, the Spark session used to load the Parquet file. So, it 
 		is mandatory in that case.
 
-	- out_path: has the same semantics of the corresponding parameter passed to :func:`ketl.dump_output`, that is:
-		writes to a file path, or a file-like object, or to a to-be-returned string buffer.
+	- `out_path`: has the same semantics of the corresponding parameter passed to :func:`dump_output`, that is:
+		writes to a file path, or a file-like object, or to a to-be-returned string buffer. **Note**: internally, if
+		this is a path string, it uses :meth:`RDD.saveAsTextFile`, for efficiency reasons.
 
-	- value_converters (dict[str, ValueConverter], optional): A dictionary of value converters, to be used
+	- `value_converters`: A dictionary of value converters, to be used
 		to unserialise from string representations in the property values back to the real values. If a converter
 		isn't set for a property key, we use the default :class:`JSONBasedValueConverter` (see its docstring for
 		details).
@@ -157,6 +162,33 @@ def pg_df_2_pg_jsonl (
 
 	"""
 
+	default_converter = JSONBasedValueConverter ()
+
+	def pg_row_2_json ( row: Row ) -> str:
+		"""
+		Serialises a row from a PG format dataframe into JSON (in PG-JSONL format).
+		"""
+		# Unserialise the property values, which yield JSON representations
+		properties = {}
+		for k, vlist in row.properties.items():
+			converter = value_converters.get ( k, default_converter )
+			properties [ k ] = [ converter.unserialize ( v ) for v in vlist ]
+
+		# The PG-JSON element
+		pg_elem = {
+			"type": row.type,
+			"id": row.id,
+			"labels": row.labels,
+			"properties": properties
+		}
+		if row.type == PGElementType.EDGE.value:
+			pg_elem [ "from" ] = row [ "from" ]
+			pg_elem [ "to" ] = row [ "to" ]
+			
+		# No trailing newline, since saveAsTextFile() adds it. writer() adds it explicitly.
+		return json.dumps ( pg_elem )
+
+
 	def writer ( fh: TextIO ):
 		"""
 		The writer for :func:`ketl.dump_output`.
@@ -165,27 +197,42 @@ def pg_df_2_pg_jsonl (
 		"""
 
 		# pg_df_or_path is now a DF
-		default_converter = JSONBasedValueConverter ()
 		for row in pg_df_or_path.toLocalIterator ():
-			# Unserialize property values
-			properties = {}
-			for k, vlist in row.properties.items():
-				converter = value_converters.get ( k, default_converter )
-				properties [ k ] = [ converter.unserialize ( v ) for v in vlist ]
-
-			pg_elem = {
-				"type": row.type,
-				"id": row.id,
-				"labels": row.labels,
-				"properties": properties
-			}
-			if row.type == PGElementType.EDGE.value:
-				pg_elem [ "from" ] = row [ "from" ]
-				pg_elem [ "to" ] = row [ "to" ]
-
-			fh.write ( json.dumps ( pg_elem ) + "\n" )
+			fh.write ( pg_row_2_json ( row ) + "\n" )
 
 	pg_df_or_path = df_load ( pg_df_or_path, spark )
 
 	if not value_converters: value_converters = {}
-	return dump_output ( writer, out_path )
+	
+	if not isinstance ( out_path, str ):
+		# If you don't have a file path in a string, you're likely testing and you want an output string
+		# or alike.
+		return dump_output ( writer, out_path )
+
+	# If it's a file, we dump the data using the Spark helpers for that, which are more
+	# efficient
+	log.info ( f"Saving PG dataframe to \"{out_path}\"" )
+	out_tmp_dir = out_path + ".tmpdir" # Spark creates fragments in a directory, so we need this intermediate
+	log.debug ( f"Saving to temp dir \"{out_tmp_dir}\" first " )
+	# saveAsTextFile() fails if the directory exists, eg, left there by a failed run
+	shutil.rmtree ( out_tmp_dir, ignore_errors = True )
+	(
+		pg_df_or_path
+	  .rdd
+		.map ( pg_row_2_json )
+		.saveAsTextFile ( out_tmp_dir )
+	)
+	log.debug ( f"Building the final output file from fragments" )
+
+	# Spark writes one part-NNNNN file per partition, plus markers like _SUCCESS, which we skip.
+	# Sorting keeps the partition order, though the Neo loader doesn't need any specific order.
+	# JSONL is line-based, so concatenating the fragments yields a valid JSONL file.
+	part_paths = sorted ( glob.glob ( f"{out_tmp_dir}/part-*" ) )
+	with open ( out_path, "wb" ) as out_fh:
+		for part_path in part_paths:
+			with open ( part_path, "rb" ) as part_fh:
+				shutil.copyfileobj ( part_fh, out_fh, length = 16 * 1024 ** 2 )
+
+	shutil.rmtree ( out_tmp_dir )
+	log.info ( f"PG data saved" )
+
