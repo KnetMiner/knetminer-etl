@@ -225,9 +225,10 @@ def pg_df_2_pg_jsonl (
 	log.debug ( f"Building the final output file from fragments" )
 
 	# Spark writes one part-NNNNN file per partition, plus markers like _SUCCESS, which we skip.
-	# Sorting keeps the partition order, though the Neo loader doesn't need any specific order.
 	# JSONL is line-based, so concatenating the fragments yields a valid JSONL file.
-	part_paths = sorted ( glob.glob ( f"{out_tmp_dir}/part-*" ) )
+	# File parts could be read in arbitrary, and that's fine too, since PG element order is always
+	# irrelevant
+	part_paths = glob.glob ( f"{out_tmp_dir}/part-*" )
 	with open ( out_path, "wb" ) as out_fh:
 		for part_path in part_paths:
 			with open ( part_path, "rb" ) as part_fh:
