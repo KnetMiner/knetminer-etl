@@ -20,6 +20,7 @@ These are helpers to facilitate tests against Spark data frames.
 import functools
 import logging
 from typing import TYPE_CHECKING, List, Union
+from warnings import deprecated
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql.types import Row
@@ -152,9 +153,18 @@ def df_path ( df_path: str ) -> str:
 	if not df_path.endswith ( "/_SUCCESS" ): return df_path
 	return df_path [ : -len ( "/_SUCCESS" ) ]
 
-
+@deprecated ( "See notes in the docstring" )
 def df_rough_size ( df: DataFrame, sample_ratio: float = 0.1 ) -> int:
 	"""
+	# Deprecated
+
+	This was used by :func:`df_save` to decide about repartitioning a data frame before saving
+	it. Now we use the Spark 'balance' directive, so this isn't needed anymore. 
+
+	**Plus**, it actually forces Spark to scan the data frame, so, not very efficient.
+
+	<hr/>
+
 	Estimates a DataFrame size by sampling partitions and using Python memory size.
 	Fast and approximate, sufficient for choosing partition counts.
 
@@ -190,7 +200,7 @@ def df_rough_size ( df: DataFrame, sample_ratio: float = 0.1 ) -> int:
 
 	return estimated_total
 
-
+@deprecated ( "See df_rough_size()" )
 def df_new_partition_size ( estimated_df_size: int, target_partition_size: int = 256 * 1024 ** 2 ) -> int:
 	"""
 	Choose a reasonable no of partitions to be used by :func:`df_save`, so each output file is 
