@@ -24,7 +24,13 @@ spark_session = SparkSession.builder\
 	.master ( "local[*]" )\
 	.appName ( "test_tabmap_snake" )\
 	.getOrCreate()		
+"""
+A single Spark app and session is used for all the rules of the workflow. This typically requires `--force-use-threads`,
+to avoid that a single app is spanned over multiple Spark client processes (creates issues to Spark).
 
+An alternative model is one Spark session per rule, see the ENSEMBL example at 
+tests/resources/ensembl/workflow.snakefile
+"""
 
 rule all:
 	input:

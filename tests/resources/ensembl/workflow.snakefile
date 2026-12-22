@@ -99,6 +99,8 @@ rule triples_2_json_pg:
 		f"{KETL_OUT}/knowledge-graph.json"
 	run:
 		# Work out nodes together and then edge together
+		# Here, we're using one app and session per rule, see the comments in 
+		# get_spark_session()
 		with wf_config.get_spark_session ( rule ) as spark_session:
 			all_triples_df = df_union_all_by_name ( *input.nodes, *input.edges, spark = spark_session )
 
