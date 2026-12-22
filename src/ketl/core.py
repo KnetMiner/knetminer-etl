@@ -177,7 +177,7 @@ class JSONBasedValueConverter ( ValueConverter ):
 
 
 
-class ValueMapper ( ABC ):
+class ValueMapperBase ( ABC ):
 	"""
 	Abstract root class for KETL mappers.
 
@@ -208,7 +208,7 @@ class ValueMapper ( ABC ):
 		See also :meth:`with_value_wrapper`, which replaces the initial `value()` with new transformations.
 		"""
 
-	def with_value_wrapper ( self, value_wrapper: Callable[ [Any], Any ] ) -> "ValueMapper":
+	def with_value_wrapper ( self, value_wrapper: Callable[ [Any], Any ] ) -> "ValueMapperBase":
 		"""
 		Adds a value transformer to the initial :meth:`value` method (and chains it to an existing transformer).
 
@@ -282,7 +282,7 @@ class PropertyMapperMixin ( ABC ):
 
 
 
-class ConstantTripleMapper ( ValueMapper, PropertyMapperMixin ):
+class ConstantTripleMapper ( ValueMapperBase, PropertyMapperMixin ):
 	"""
 	A :class:`ketl.ValueMapper` to add constant value properties to a knowledge graph.
 

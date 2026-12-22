@@ -10,7 +10,7 @@ from typing import Any
 from pyspark.sql import DataFrame
 
 from ketl.core import (ConstantTripleMapper, GraphTriple, ValueConverter,
-                       ValueMapper)
+                       ValueMapperBase)
 from ketl.spark.utils import df_save
 from ketl.tabmap.core import (ColumnValueMapper, RowTripleMapper,
                               RowValueMapper, SparkDataFrameMapperBase)
@@ -117,7 +117,7 @@ def edge_auto_id_row_value_mapper (
 	into the provided property mappers and using these mappers to build the edge ID. The values provided
 	by these mappers are used with :func:`edge_id`.
 	"""
-	def find_mapper ( prop_key: str ) -> ValueMapper:
+	def find_mapper ( prop_key: str ) -> ValueMapperBase:
 		"""
 		Finds a mapper by property key
 		"""
@@ -134,7 +134,7 @@ def edge_auto_id_row_value_mapper (
 		"""
 		if isinstance ( mapper, ConstantTripleMapper ):
 			return mapper.value ()
-		elif isinstance ( mapper, ValueMapper ):
+		elif isinstance ( mapper, ValueMapperBase ):
 			return mapper.value ( row )
 		raise ValueError ( f"edge_auto_id_row_value_mapper(): unsupported mapper type {type(mapper)}" )
 

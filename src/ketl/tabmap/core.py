@@ -12,13 +12,13 @@ from pyspark.sql.types import StringType, StructField, StructType
 
 import ketl.helpers as khelper
 from ketl.core import (ConstantTripleMapper, GraphTriple, PropertyMapperMixin,
-                       SparkDataFrameTypes, ValueConverter, ValueMapper)
+                       SparkDataFrameTypes, ValueConverter, ValueMapperBase)
 from ketl.spark.utils import df_save
 
 log = logging.getLogger ( __name__ )
 
 
-class RowValueMapper ( ValueMapper ):
+class RowValueMapper ( ValueMapperBase ):
 	"""
 	Row-oriented value mapper (Abstract class).
 
@@ -26,7 +26,7 @@ class RowValueMapper ( ValueMapper ):
 	"""
 	def __init__ ( self ):
 		# We don't call super(), since this is used in multiple inheritance
-		ValueMapper.__init__ ( self )
+		ValueMapperBase.__init__ ( self )
 		self.column_ids: list [ str ] | None = None
 
 	@abstractmethod
@@ -249,17 +249,6 @@ class SparkDataFrameMapperBase ( ABC ):
 		log.info ( f"Saving mapped tab file to \"{out_path}\"" )
 		df_save ( triple_df, out_path )
 		return triple_df
-
-
-	def with_rebalance_input ( self, rebalance_input: bool = True ) -> "SparkDataFrameMapperBase":
-		"""
-		If set (default), the input is rebalanced before mapping, see :meth:`_prepare_input`.
-		Disable it if you've already partitioned the input yourself.
-
-		This is a fluent style setter, it returns `self`.
-		"""
-		self.rebalance_input = rebalance_input
-		return self
 
 
 	def with_mapper_name ( self, mapper_name: str ) -> "SparkDataFrameMapperBase":
