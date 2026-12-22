@@ -1,8 +1,12 @@
 # Changelog
 
-*This file was updated on 2026-05-12. Please keep this note up to date.*
+*This file was updated on 2026-12-22. Please keep this note up to date.*
 
-## 1.0.0 (unreleased)
+## 1.0.0 (unreleased)
+* Gran renaming of component mappers (eg, `ValueMapper`, `RowTripleMapper`) into rules (to avoid confusion with data source mappers like `SparkDataFrameMapper`)
+
+
+## 1.0.0.dev2 (2026-12-22)
 * PG-JSONL Neo4j loader added.
 * Some documentation added.
 * Module names and arrangement changed in a namespace-oriented way.
