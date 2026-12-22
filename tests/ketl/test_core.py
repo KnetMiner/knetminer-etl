@@ -78,7 +78,7 @@ class TestConstantPropertyMapper:
 		triple_id = "N001"
 		triple = const_mapper.triple ( triple_id )
 
-		assert_that ( triple, "ConstPropertyMapper.triple() returns a GraphTriple" ).is_instance_of ( GraphTriple )
+		assert_that ( triple, "ConstantTripleMapper.triple() returns a GraphTriple" ).is_instance_of ( GraphTriple )
 		assert_that ( triple.id, "Triple ID is as expected" ).is_equal_to ( triple_id )
 		assert_that ( triple.key, "Triple key is as expected" ).is_equal_to ( const_prop )
 		assert_that ( triple.value, "Triple value is as expected" ).is_equal_to ( const_value )
@@ -92,7 +92,7 @@ class TestConstantPropertyMapper:
 		triple_id = "N001"
 		triple = const_mapper.triple ( triple_id )
 
-		assert_that ( triple, "ConstPropertyMapper.triple() returns None for None value" ).is_none ()
+		assert_that ( triple, "ConstantTripleMapper.triple() returns None for None value" ).is_none ()
 
 	def test_empty_string_value ( self ):
 		const_prop = "hasEmptyString"
@@ -104,7 +104,7 @@ class TestConstantPropertyMapper:
 
 		assert_that ( 
 			triple,
-			"ConstPropertyMapper.triple() returns None for empty strings that are serialised to None"
+			"ConstantTripleMapper.triple() returns None for empty strings that are serialised to None"
 		).is_none ()
 
 	def test_type_triple_mapper ( self ):
@@ -114,7 +114,7 @@ class TestConstantPropertyMapper:
 		triple_id = "N001"
 		triple = const_mapper.triple ( triple_id )
 
-		assert_that ( triple, "ConstPropertyMapper.for_type().triple() returns a GraphTriple" ).is_instance_of ( GraphTriple )
+		assert_that ( triple, "ConstantTripleMapper.for_type().triple() returns a GraphTriple" ).is_instance_of ( GraphTriple )
 		assert_that ( triple.id, "Triple ID is as expected" ).is_equal_to ( triple_id )
 		assert_that ( triple.key, "Triple key is as expected" ).is_equal_to ( GraphTriple.TYPE_KEY )
 		assert_that ( triple.value, "Triple value is as expected" ).is_equal_to ( type_label )

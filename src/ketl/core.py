@@ -9,7 +9,7 @@ import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Callable, override
+from typing import Any, Callable, Generic, TypeVar, override
 
 from pyspark.sql import DataFrame
 from pyspark.sql.types import DataType
@@ -284,7 +284,7 @@ class PropertyMapperMixin ( ABC ):
 
 class ConstantTripleMapper ( ValueMapperBase, PropertyMapperMixin ):
 	"""
-	A :class:`ketl.ValueMapper` to add constant value properties to a knowledge graph.
+	A :class:`ValueMapperBase` to add constant value properties to a knowledge graph.
 
 	An example of where this is useful is when you are generating nodes or relationships all 
 	having the same :py:attr:`ketl.GraphProperty.TYPE_KEY`.
@@ -295,7 +295,7 @@ class ConstantTripleMapper ( ValueMapperBase, PropertyMapperMixin ):
 	## Attributes
 	- `property`: The property key/name.
 	- `constant_value`: The constant value to use to generate constant properties.
-	- `spark_data_type`: see :class:`ketl.ValueMapper`.
+	- `spark_data_type`: see :class:`ValueMapperBase`.
 	"""
 	def __init__ (
 		self,
@@ -377,3 +377,37 @@ class SparkDataFrameTypes:
 		
 		if not df_col_map: return df
 		return df.withColumns ( df_col_map )
+
+
+D = TypeVar ( 'D' )
+
+class DataSourceMapperBase ( ABC, Generic[D] ):
+	"""
+	Base class to define the essential elements of a data source mapper that maps a kind of data source 
+	into some other type that represents a set of :class:`GraphTriple`. For instance, a CSV file or a JSON
+	generator might be converted to a Spark or Pandas `DataFrame` of triples.
+
+	## Attributes
+	- `mapper_name`: a name for this mapper, used in logging and error messages. Defaults to the class name.
+	"""
+
+	def __init__ ( self ):
+		self.mapper_name = self.__class__.__name__
+
+	@abstractmethod
+	def map ( self, *args, **kwargs ) -> D:
+		"""
+		The core method of a mapper: converts a data source to some data structure representing
+		:class:`GraphTriple`(s).
+
+		As for :class:`ValueMapperBase`, this method accepts any number of parameters, including
+		0, for cases like the data source being a known (hardcoded) API. 
+		"""
+
+
+	def with_mapper_name ( self, mapper_name: str ) -> "SparkDataFrameMapperBase":
+		"""
+		Fluent style setter for the mapper name. This is used in logging and error messages.
+		"""
+		self.mapper_name = mapper_name
+		return self

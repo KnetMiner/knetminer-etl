@@ -11,7 +11,7 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql.types import StringType, StructField, StructType
 
 import ketl.helpers as khelper
-from ketl.core import (ConstantTripleMapper, GraphTriple, PropertyMapperMixin,
+from ketl.core import (ConstantTripleMapper, DataSourceMapperBase, GraphTriple, PropertyMapperMixin,
                        SparkDataFrameTypes, ValueConverter, ValueMapperBase)
 from ketl.spark.utils import df_save
 
@@ -195,7 +195,7 @@ class ColumnTripleMapper ( ColumnValueMapper, RowTripleMapper ):
 		self._init ( property if property else column_id )
 
 
-class SparkDataFrameMapperBase ( ABC ):
+class SparkDataFrameMapperBase ( DataSourceMapperBase[DataFrame] ):
 	"""
 	Base class to define the essential elements in a mapper that maps a :class:`pyspark.sql.DataFrame` 
 	into another mapper, consisting of a set of :class:`ketl.GraphTriple` rows.
@@ -210,6 +210,7 @@ class SparkDataFrameMapperBase ( ABC ):
 		self.rebalance_input = True
 
 	@abstractmethod
+	@override
 	def _map ( self, df: DataFrame ) -> DataFrame:
 		"""
 		Template method to do the mapping to triples. The public interface for this is
