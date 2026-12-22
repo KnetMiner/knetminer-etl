@@ -177,16 +177,22 @@ class JSONBasedValueConverter ( ValueConverter ):
 
 
 
-class ValueMapperBase ( ABC ):
+class ValueRuleABC ( ABC ):
 	"""
-	Abstract root class for KETL mappers.
+	Abstract root class for KETL mapping rules.
 
-	A mapper is intended to map a single unit of data, such as a column value in a row or a field value
-	in a JSON object.
+	A rule is intended to map a single unit of data, such as a column value in a row or a field value
+	in a JSON object. Rules are the components that data source mappers (see :class:`DataSourceMapperBase`)
+	are built with, eg, :class:`ketl.tabmap.SparkDataFrameMapper` maps a Spark data frame by means of
+	a set of triple rules.
 
 	This is a simple scaffold, offering basic initialisation.
 
-	TODO: clarify null/empty behaviour, aggregating mappers, interaction with serialisation.
+	Note on naming: we usually name abstract classes with the `-Base` suffix (eg, `DataSourceMapperBase`),
+	here we make an exception, since 'rule base' would recall the knowledge bases of rule-based
+	(expert) systems, which is a completely different thing.
+
+	TODO: clarify null/empty behaviour, aggregating rules, interaction with serialisation.
 	"""
 
 	def __init__ ( self ):
@@ -208,7 +214,7 @@ class ValueMapperBase ( ABC ):
 		See also :meth:`with_value_wrapper`, which replaces the initial `value()` with new transformations.
 		"""
 
-	def with_value_wrapper ( self, value_wrapper: Callable[ [Any], Any ] ) -> "ValueMapperBase":
+	def with_value_wrapper ( self, value_wrapper: Callable[ [Any], Any ] ) -> "ValueRuleABC":
 		"""
 		Adds a value transformer to the initial :meth:`value` method (and chains it to an existing transformer).
 
@@ -226,7 +232,7 @@ class ValueMapperBase ( ABC ):
 
 		See also helper wrappers in :mod:`ketl.helpers`.
 
-		For convenience, this method follows a fluent style, ie, it returns the mapper itself, 
+		For convenience, this method follows a fluent style, ie, it returns the rule itself,
 		so that you can chain its call to the class instantiation and to multiple wrapper definitions.
 		"""
 		if self._value_wrapper is not None:
@@ -254,48 +260,46 @@ class ValueMapperBase ( ABC ):
 		return self
 
 
-class PropertyMapperMixin ( ABC ):
+class PropertyRuleMixin ( ABC ):
 	"""
-	Mixin for mappers that map to :class:`ketl.GraphProperty` or :class:`ketl.GraphTriple`.
+	Mixin for rules that map to :class:`ketl.GraphProperty` or :class:`ketl.GraphTriple`.
 
-	The purpose of this is to mark a mapper that owns the :attr:`property` attribute.
+	The purpose of this is to mark a rule that owns the :attr:`property` attribute.
 	"""
 
-	def _init ( self, property: str ):
+	def _init_property ( self, property: str ):
 		"""
-		Initialises the mixin. This must be called by subclasses (typically from their constructors), 
+		Initialises the mixin. This must be called by subclasses (typically from their constructors),
 		before using methods like `triple()`.
-
-		TODO: bad name, change to something like _init_property
 		"""
 		self.property = property
 
 	@abstractmethod
 	def triple ( self, triple_id: str, *args, **kwargs ) -> GraphTriple|None:
 		"""
-		Placeholder to indicate the ability of a property mapper to produce a triple from a 
+		Placeholder to indicate the ability of a property rule to produce a triple from a
 		node/relationship ID and possibly a value.
 
-		Similarly to :meth:`ValueMapper.value`, this abstract signature has a generic list of parameter and 
+		Similarly to :meth:`ValueRuleABC.value`, this abstract signature has a generic list of parameter and 
 		overrides should accept `converter:ValueConverter` as last parameter. 
 		"""
 
 
 
-class ConstantTripleMapper ( ValueMapperBase, PropertyMapperMixin ):
+class ConstantTripleRule ( ValueRuleABC, PropertyRuleMixin ):
 	"""
-	A :class:`ValueMapperBase` to add constant value properties to a knowledge graph.
+	A :class:`ValueRuleABC` to add constant value properties to a knowledge graph.
 
 	An example of where this is useful is when you are generating nodes or relationships all 
 	having the same :py:attr:`ketl.GraphProperty.TYPE_KEY`.
 
-	We manage constants through this mapper, so that we can ensure the serialisation and pre-serialisation
+	We manage constants through this rule, so that we can ensure the serialisation and pre-serialisation
 	of configured Python data types (or custom types).
 
 	## Attributes
 	- `property`: The property key/name.
 	- `constant_value`: The constant value to use to generate constant properties.
-	- `spark_data_type`: see :class:`ValueMapperBase`.
+	- `spark_data_type`: see :class:`ValueRuleABC`.
 	"""
 	def __init__ (
 		self,
@@ -303,7 +307,7 @@ class ConstantTripleMapper ( ValueMapperBase, PropertyMapperMixin ):
 		constant_value: Any
 	):
 		super().__init__ ()
-		self._init ( property )
+		self._init_property ( property )
 		self.constant_value = constant_value
 
 	@override
@@ -323,11 +327,11 @@ class ConstantTripleMapper ( ValueMapperBase, PropertyMapperMixin ):
 	@override
 	def value ( self, converter: ValueConverter = None ) -> Any | None:
 		"""
-		Returns the constant value. Note that, given how `ValueMapper` deals with None and empty values,
+		Returns the constant value. Note that, given how `ValueRuleABC` deals with None and empty values,
 		this returns empty strings unchanged.
 
-		This method can turn an initial value into a serialised string when the `converter` parameter is provided. 
-		Usually, an aggregating mapper will decide to serialise or not, based on whether it's dealing with a 
+		This method can turn an initial value into a serialised string when the `converter` parameter is provided.
+		Usually, the data source mapper using this rule will decide to serialise or not, based on whether it's dealing with a 
 		node/edge user property or a special key like type.
 
 		When serialisation is applied, an empty string might end up returning None. Note that, while this is
@@ -400,7 +404,7 @@ class DataSourceMapperBase ( ABC, Generic[D] ):
 		The core method of a mapper: converts a data source to some data structure representing
 		:class:`GraphTriple`(s).
 
-		As for :class:`ValueMapperBase`, this method accepts any number of parameters, including
+		As for :class:`ValueRuleABC`, this method accepts any number of parameters, including
 		0, for cases like the data source being a known (hardcoded) API. 
 		"""
 

@@ -14,7 +14,7 @@ import ketl.helpers as khelpers
 import ketl.tabmap.helpers as tbhelpers
 from ketl.core import GraphProperty
 from ketl.spark.utils import df_load
-from ketl.tabmap.core import (ColumnTripleMapper, ColumnValueMapper,
+from ketl.tabmap.core import (ColumnTripleRule, ColumnValueRule,
                               GenericTabFileMapper, SparkDataFrameMapper,
                               SparkDataFrameMapperBase)
 
@@ -49,7 +49,7 @@ def test_df_mappers_chain (
 		assert_that ( df_go_type.count (), f"GO {go_acc} type found" ).is_equal_to ( 1 )
 
 		row_dict = dict ( zip ( tsv_data [ 0 ], row ) )
-		link_id = gene2go_mapper.id_mapper.value( row_dict )
+		link_id = gene2go_mapper.id_rule.value( row_dict )
 		df_link = triples_df.filter ( f"id = '{link_id}'" )
 
 		# 1 from, 1 to, 1 type
@@ -154,10 +154,10 @@ def mapper_chain (
 @pytest.fixture (scope = "session" )
 def gene_mapper () -> SparkDataFrameMapper:
 	return SparkDataFrameMapper ( 
-		id_mapper = ColumnValueMapper ( "accession" ),
-		mapper_components = [
-			ColumnTripleMapper ( "gene name", "name" ),
-			khelpers.type_triple_mapper ( "Gene" )
+		id_rule = ColumnValueRule ( "accession" ),
+		triple_rules = [
+			ColumnTripleRule ( "gene name", "name" ),
+			khelpers.type_triple_rule ( "Gene" )
 		]
 	)
 
@@ -165,10 +165,10 @@ def gene_mapper () -> SparkDataFrameMapper:
 @pytest.fixture (scope = "session" )
 def go_mapper () -> SparkDataFrameMapper:
 	return SparkDataFrameMapper (
-		id_mapper = ColumnValueMapper ( "go accession" ),
-		mapper_components = [
-			ColumnTripleMapper ( "go label", "label" ),
-			khelpers.type_triple_mapper ( "GOTerm" )
+		id_rule = ColumnValueRule ( "go accession" ),
+		triple_rules = [
+			ColumnTripleRule ( "go label", "label" ),
+			khelpers.type_triple_rule ( "GOTerm" )
 		]
 	)
 
@@ -176,11 +176,11 @@ def go_mapper () -> SparkDataFrameMapper:
 @pytest.fixture (scope = "session" )
 def gene2go_mapper ( gene_mapper: SparkDataFrameMapper, go_mapper: SparkDataFrameMapper ) -> SparkDataFrameMapper:
 	return SparkDataFrameMapper (
-		id_mapper = SparkDataFrameMapper.AutoEdgeId (),
-		mapper_components = [
+		id_rule = SparkDataFrameMapper.AutoEdgeId (),
+		triple_rules = [
 			# TODO: check AgriSchemas
-			khelpers.type_triple_mapper ( "hasFunction" ),
-			tbhelpers.edge_source_row_triple_mapper ( gene_mapper.id_mapper ),
-			tbhelpers.edge_target_row_triple_mapper ( go_mapper.id_mapper )
+			khelpers.type_triple_rule ( "hasFunction" ),
+			tbhelpers.edge_source_row_triple_rule ( gene_mapper.id_rule ),
+			tbhelpers.edge_target_row_triple_rule ( go_mapper.id_rule )
 		]
 	)

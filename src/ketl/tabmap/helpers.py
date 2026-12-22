@@ -1,5 +1,5 @@
 """
-Helpers used to build tabular source mappers and related entities.
+Helpers used to build tabular source mappers, tabular mapping rules and related entities.
 """
 
 import logging
@@ -9,32 +9,32 @@ from typing import Any
 
 from pyspark.sql import DataFrame
 
-from ketl.core import (ConstantTripleMapper, GraphTriple, ValueConverter,
-                       ValueMapperBase)
+from ketl.core import (ConstantTripleRule, GraphTriple, ValueConverter,
+                       ValueRuleABC)
 from ketl.spark.utils import df_save
-from ketl.tabmap.core import (ColumnValueMapper, RowTripleMapper,
-                              RowValueMapper, SparkDataFrameMapperBase)
+from ketl.tabmap.core import (ColumnValueRule, RowTripleRule,
+                              RowValueRule, SparkDataFrameMapperBase)
 
 log = logging.getLogger ( __name__ )
 
 
-def row_value_mapper ( 
+def row_value_rule ( 
 	fun: Callable [ [ dict[ str, Any ] ], Any|None ]
-) -> RowValueMapper:
+) -> RowValueRule:
 	"""
-	Builds a :class:`ketl.tabmap.RowValueMapper` from a function that extracts a value from a row dictionary.
+	Builds a :class:`ketl.tabmap.RowValueRule` from a function that extracts a value from a row dictionary.
 
-	The function `fun` follows the contract of the :meth:`ketl.tabmap.RowValueMapper.value` method, ie, it 
+	The function `fun` follows the contract of the :meth:`ketl.tabmap.RowValueRule.value` method, ie, it 
 	receives a non-empty row dictionary and None results are ignored.
 
 	This value extraction function doesn't receive a converter, for the conversion is dealt with
-	by the mapper that we generate, in the usual way, described in :class:`ketl.tabmap.RowValueMapper`. If
-	you need a custom conversion logic, then define a value mapper on your own, don't use this
+	by the rule that we generate, in the usual way, described in :class:`ketl.tabmap.RowValueRule`. If
+	you need a custom conversion logic, then define a value rule on your own, don't use this
 	helper.
 
-	Similarly, the other parameters are passed to the constructor of :class:`ketl.tabmap.RowValueMapper`.
+	Similarly, the other parameters are passed to the constructor of :class:`ketl.tabmap.RowValueRule`.
 	"""
-	class FunRowValueMapper ( RowValueMapper ):
+	class FunRowValueRule ( RowValueRule ):
 		def __init__ ( self ):
 			super().__init__ ()
 
@@ -43,61 +43,61 @@ def row_value_mapper (
 			if converter: value = converter.serialize ( value )
 			return value
 	
-	return FunRowValueMapper ()
+	return FunRowValueRule ()
 
 
-def row_triple_mapper (
-	extractor: Callable [ [ dict[ str, Any ] ], Any | None ] | RowValueMapper | str,
+def row_triple_rule (
+	extractor: Callable [ [ dict[ str, Any ] ], Any | None ] | RowValueRule | str,
 	property: str
-) -> RowTripleMapper:
+) -> RowTripleRule:
 	"""
-	A simple helper that chains :func:`row_value_mapper` and :meth:`ketl.tabmap.RowValueMapper.to_triple_mapper`.
+	A simple helper that chains :func:`row_value_rule` and :meth:`ketl.tabmap.RowValueRule.to_triple_rule`.
 
-	The extractor can be a function to pick a value from a row dictionary, an existing row value mapper
-	to be extended with a 'from'-related triple mapper, or a string that represents a column ID and 
-	is used to return a :class:`ketl.tabmap.ColumnValueMapper`-based triple mapper.
+	The extractor can be a function to pick a value from a row dictionary, an existing row value rule
+	to be extended with a 'from'-related triple rule, or a string that represents a column ID and 
+	is used to return a :class:`ketl.tabmap.ColumnValueRule`-based triple rule.
 	"""
-	row_val_map = None
-	if isinstance ( extractor, RowValueMapper ):
-		row_val_map = extractor
+	row_val_rule = None
+	if isinstance ( extractor, RowValueRule ):
+		row_val_rule = extractor
 	elif isinstance ( extractor, str ):
-		row_val_map = ColumnValueMapper ( column_id = extractor )
+		row_val_rule = ColumnValueRule ( column_id = extractor )
 	else:
-		row_val_map = row_value_mapper ( fun = extractor )
+		row_val_rule = row_value_rule ( fun = extractor )
 
-	return row_val_map.to_triple_mapper ( property = property )
+	return row_val_rule.to_triple_rule ( property = property )
 
 
-def edge_source_row_triple_mapper ( 
-	extractor: Callable [ [ dict[ str, Any ] ], Any | None ] | RowValueMapper | str
-) -> RowTripleMapper:
+def edge_source_row_triple_rule ( 
+	extractor: Callable [ [ dict[ str, Any ] ], Any | None ] | RowValueRule | str
+) -> RowTripleRule:
 	"""
-	Helper to build a :class:`ketl.tabmap.RowTripleMapper` for an edge source (ie, for a triple with the 
+	Helper to build a :class:`ketl.tabmap.RowTripleRule` for an edge source (ie, for a triple with the 
 	:attr:`GraphTriple.FROM_KEY` property).
 
-	This leverages :func:`row_triple_mapper`, so the `extractor` param has the same meaning.
+	This leverages :func:`row_triple_rule`, so the `extractor` param has the same meaning.
 	"""
-	return row_triple_mapper ( extractor, property = GraphTriple.FROM_KEY )
+	return row_triple_rule ( extractor, property = GraphTriple.FROM_KEY )
 
-def edge_target_row_triple_mapper (
-	extractor: Callable [ [ dict[ str, Any ] ], Any | None ] | RowValueMapper | str
-) -> RowTripleMapper:
+def edge_target_row_triple_rule (
+	extractor: Callable [ [ dict[ str, Any ] ], Any | None ] | RowValueRule | str
+) -> RowTripleRule:
 	"""
-	Helper to build a :class:`ketl.tabmap.RowTripleMapper` for an edge target (ie, for a triple with the 
+	Helper to build a :class:`ketl.tabmap.RowTripleRule` for an edge target (ie, for a triple with the 
 	:attr:`GraphTriple.TO_KEY` property).
 
-	This works the same as :func:`edge_source_row_triple_mapper`.
+	This works the same as :func:`edge_source_row_triple_rule`.
 	"""
-	return row_triple_mapper ( extractor, property = GraphTriple.TO_KEY )
+	return row_triple_rule ( extractor, property = GraphTriple.TO_KEY )
 
 
-def edge_id_row_value_mapper (
+def edge_id_row_value_rule (
 	type_id: str,
 	from_column_id: str,
 	to_column_id: str,
-) -> RowValueMapper:
+) -> RowValueRule:
 	"""
-	Builds an edge ID mapper based on two columns reporting the edge endpoints.
+	Builds an edge ID rule based on two columns reporting the edge endpoints.
 	"""
 	def extractor ( row: dict [ str, Any ] ) -> str:
 		from_id, to_id = row.get ( from_column_id ), row.get ( to_column_id )
@@ -105,55 +105,55 @@ def edge_id_row_value_mapper (
 			raise ValueError ( f"Empty value in edge from/to column '{from_column_id}', '{to_column_id}'" )
 		return edge_id ( type_id, from_id, to_id )
 	
-	return row_value_mapper ( extractor )\
+	return row_value_rule ( extractor )\
 		.with_column_ids ( [ from_column_id, to_column_id ] )
 		
 
-def edge_auto_id_row_value_mapper (
-	property_mappers: list[ ConstantTripleMapper | RowValueMapper ]
-) -> RowValueMapper:
+def edge_auto_id_row_value_rule (
+	property_rules: list[ ConstantTripleRule | RowValueRule ]
+) -> RowValueRule:
 	"""
 	Helper to build edge IDs by searching :attr:`GraphTriple.TYPE_KEY`, :attr:`GraphTriple.FROM_KEY` and :attr:`GraphTriple.TO_KEY` 
-	into the provided property mappers and using these mappers to build the edge ID. The values provided
-	by these mappers are used with :func:`edge_id`.
+	into the provided property rules and using these rules to build the edge ID. The values provided
+	by these rules are used with :func:`edge_id`.
 	"""
-	def find_mapper ( prop_key: str ) -> ValueMapperBase:
+	def find_rule ( prop_key: str ) -> ValueRuleABC:
 		"""
-		Finds a mapper by property key
+		Finds a rule by property key
 		"""
-		mapper = next ( ( pm for pm in property_mappers if pm.property == prop_key ), None )
-		if not mapper:
-			raise ValueError ( f"edge_auto_id_row_value_mapper(): can't find property mapper for '{prop_key}'" )
-		return mapper
+		rule = next ( ( pm for pm in property_rules if pm.property == prop_key ), None )
+		if not rule:
+			raise ValueError ( f"edge_auto_id_row_value_rule(): can't find property rule for '{prop_key}'" )
+		return rule
 
 	def extractor ( 
-		mapper: ConstantTripleMapper | RowValueMapper, row: dict [ str, Any ]
+		rule: ConstantTripleRule | RowValueRule, row: dict [ str, Any ]
 	) -> str:
 		"""
-		Extracts an ID portion based on its mapper
+		Extracts an ID portion based on its rule
 		"""
-		if isinstance ( mapper, ConstantTripleMapper ):
-			return mapper.value ()
-		elif isinstance ( mapper, ValueMapperBase ):
-			return mapper.value ( row )
-		raise ValueError ( f"edge_auto_id_row_value_mapper(): unsupported mapper type {type(mapper)}" )
+		if isinstance ( rule, ConstantTripleRule ):
+			return rule.value ()
+		elif isinstance ( rule, ValueRuleABC ):
+			return rule.value ( row )
+		raise ValueError ( f"edge_auto_id_row_value_rule(): unsupported rule type {type(rule)}" )
 
   # Main
 	#
 
-	if not property_mappers:
-		raise ValueError ( "edge_auto_id_row_value_mapper(): no property mappers given" )
+	if not property_rules:
+		raise ValueError ( "edge_auto_id_row_value_rule(): no property rules given" )
 	
-	# Get the ID component mappers
+	# Get the ID component rules
 	(type_map, from_map, to_map) = (
-		find_mapper ( GraphTriple.TYPE_KEY ),
-		find_mapper ( GraphTriple.FROM_KEY ),
-		find_mapper ( GraphTriple.TO_KEY )
+		find_rule ( GraphTriple.TYPE_KEY ),
+		find_rule ( GraphTriple.FROM_KEY ),
+		find_rule ( GraphTriple.TO_KEY )
 	)
 
-	# Add them if available from the underlying mappers.
+	# Add them if available from the underlying rules.
 	col_ids = [ 
-		col for pm in ( type_map, from_map, to_map ) if ( isinstance ( pm, RowValueMapper ) and pm.column_ids )
+		col for pm in ( type_map, from_map, to_map ) if ( isinstance ( pm, RowValueRule ) and pm.column_ids )
 		for col in pm.column_ids 
 	]
 
@@ -165,7 +165,7 @@ def edge_auto_id_row_value_mapper (
 	)
 
 	# Here it is
-	return row_value_mapper (
+	return row_value_rule (
 		fun = lambda row: edge_id ( type_extractor ( row ), from_extractor ( row ), to_extractor ( row ) )
 	).with_column_ids ( col_ids )
 

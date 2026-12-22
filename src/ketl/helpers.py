@@ -1,5 +1,5 @@
 """
-Helpers used to build mappers and other entities from the KETL core.
+Helpers used to build mapping rules, data source mappers and other entities from the KETL core.
 """
 
 from collections.abc import Callable
@@ -8,24 +8,24 @@ from typing import Any
 
 import pandas as pd
 
-from ketl.core import (ConstantTripleMapper, GraphTriple, PropertyMapperMixin,
+from ketl.core import (ConstantTripleRule, GraphTriple, PropertyRuleMixin,
                        ValueConverter)
 
 
 @cache
-def type_triple_mapper ( type_value: str ) -> ConstantTripleMapper:
+def type_triple_rule ( type_value: str ) -> ConstantTripleRule:
 	"""
-	Helper to build a :class:`ketl.ConstantTripleMapper` for the :py:attr:`ketl.GraphTriple.TYPE_KEY` 
+	Helper to build a :class:`ketl.ConstantTripleRule` for the :py:attr:`ketl.GraphTriple.TYPE_KEY` 
 	property, that is, for a node/edge label/type.
 
-	The returned mapper is cached.
+	The returned rule is cached.
 	"""
-	return ConstantTripleMapper ( property = GraphTriple.TYPE_KEY, constant_value = type_value )
+	return ConstantTripleRule ( property = GraphTriple.TYPE_KEY, constant_value = type_value )
 
 
 def string_value_wrapper ( prefix: str = "", postfix: str = "" ) -> Callable[ [dict[str, Any]], str|None ]:
 	"""
-	Helper to build a value filter that adds a prefix to a value extracted by a :class:`ketl.core.ValueMapper`.
+	Helper to build a value filter that adds a prefix to a value extracted by a :class:`ketl.core.ValueRuleABC`.
 	The filter also converts non-string values to strings, and discards None or empty values (by returning None).
 	"""
 	def wrapper ( value: Any ) -> str | None:
@@ -37,7 +37,7 @@ def string_value_wrapper ( prefix: str = "", postfix: str = "" ) -> Callable[ [d
 	
 	return wrapper
 
-def converter_if_needed ( property: str | PropertyMapperMixin, converter: ValueConverter|None = None ) -> ValueConverter | None:
+def converter_if_needed ( property: str | PropertyRuleMixin, converter: ValueConverter|None = None ) -> ValueConverter | None:
 	"""
 	Helper to return a converter for property keys that aren't special keys (eg, ID) and are likely
 	to be used with custom node/edge properties.
@@ -45,10 +45,10 @@ def converter_if_needed ( property: str | PropertyMapperMixin, converter: ValueC
 	If the converter is omitted, it uses the default (when necessary), returned by 
 	:meth:`ketl.core.ValueConverter.get_default()`.
   """
-	if isinstance ( property, PropertyMapperMixin ):
+	if isinstance ( property, PropertyRuleMixin ):
 		property = property.property
 	if not property:
-		raise ValueError ( "converter_if_needed() requires a non-empty property key or a PropertyMapperMixin" )
+		raise ValueError ( "converter_if_needed() requires a non-empty property key or a PropertyRuleMixin" )
 	if property in ( GraphTriple.ID_KEY, GraphTriple.TYPE_KEY, GraphTriple.FROM_KEY, GraphTriple.TO_KEY ):
 		return None
 	return converter or ValueConverter.get_default ()

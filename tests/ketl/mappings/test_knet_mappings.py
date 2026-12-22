@@ -7,16 +7,16 @@ from pyspark.sql import SparkSession
 import ketl.helpers as khelpers
 import ketl.mappings.knetminer as knetmaps
 import ketl.tabmap.helpers as tbhelpers
-from ketl.core import (ConstantTripleMapper, GraphProperty, GraphTriple,
+from ketl.core import (ConstantTripleRule, GraphProperty, GraphTriple,
                        PGElementType, ValueConverter)
 from ketl.io.core import pg_df_2_pg_jsonl, triples_2_pg_df
-from ketl.tabmap.core import (ColumnTripleMapper, ColumnValueMapper,
+from ketl.tabmap.core import (ColumnTripleRule, ColumnValueRule,
                               SparkDataFrameMapper)
 
 vconverter = ValueConverter.get_default ()
 
 @pytest.mark.integration
-def test_add_accession_tabmapper ( spark_session: SparkSession ):
+def test_accession_triple_rule ( spark_session: SparkSession ):
 	data = [ [ "gene id", "gene name", "accession" ],
 		[ "GENE001", "Gene 1", "ACC001" ],
 		[ "GENE002", "Gene 2", "ACC002" ],
@@ -26,13 +26,13 @@ def test_add_accession_tabmapper ( spark_session: SparkSession ):
 	acc_source = "ENSEMBL"
 
 	gene_mapper = SparkDataFrameMapper (
-		id_mapper = ColumnValueMapper ( "gene id" ),
-		mapper_components = [
-			ColumnTripleMapper ( "gene name", "name" ),
-			khelpers.type_triple_mapper ( "Gene" ),
-			knetmaps.create_accession_tabmapper (
-				acc_source_mapper = f"!{acc_source}",
-				acc_mapper = "accession"
+		id_rule = ColumnValueRule ( "gene id" ),
+		triple_rules = [
+			ColumnTripleRule ( "gene name", "name" ),
+			khelpers.type_triple_rule ( "Gene" ),
+			knetmaps.accession_triple_rule (
+				acc_source_rule = f"!{acc_source}",
+				acc_rule = "accession"
 			)
 		]
 	)
@@ -77,7 +77,7 @@ def test_add_accession_tabmapper ( spark_session: SparkSession ):
 
 
 @pytest.mark.integration
-def test_add_accession_tabmapper_source_from_column ( spark_session: SparkSession ):
+def test_accession_triple_rule_source_from_column ( spark_session: SparkSession ):
 	data = [ [ "gene id", "gene name", "accession", "source" ],
 		[ "GENE001", "Gene 1", "ACC001", "ENSEMBL" ],
 		[ "GENE002", "Gene 2", "ACC002", "ENSEMBL" ],
@@ -85,13 +85,13 @@ def test_add_accession_tabmapper_source_from_column ( spark_session: SparkSessio
 	]
 
 	gene_mapper = SparkDataFrameMapper (
-		id_mapper = ColumnValueMapper ( "gene id" ),
-		mapper_components = [
-			ColumnTripleMapper ( "gene name", "name" ),
-			khelpers.type_triple_mapper ( "Gene" ),
-			knetmaps.create_accession_tabmapper (
-				acc_source_mapper = "source",
-				acc_mapper = "accession"
+		id_rule = ColumnValueRule ( "gene id" ),
+		triple_rules = [
+			ColumnTripleRule ( "gene name", "name" ),
+			khelpers.type_triple_rule ( "Gene" ),
+			knetmaps.accession_triple_rule (
+				acc_source_rule = "source",
+				acc_rule = "accession"
 			)
 		]
 	)
@@ -117,7 +117,7 @@ def test_add_accession_tabmapper_source_from_column ( spark_session: SparkSessio
 
 
 @pytest.mark.integration
-def test_add_accession_tabmapper_source_from_mapper ( spark_session: SparkSession ):
+def test_accession_triple_rule_source_from_rule ( spark_session: SparkSession ):
 	def source_extractor ( row: dict[str, str] ) -> str | None:
 		source = row.get ( "source" )
 		if not source: return "_"
@@ -128,16 +128,16 @@ def test_add_accession_tabmapper_source_from_mapper ( spark_session: SparkSessio
 		[ "GENE002", "Gene 2", "ACC002", "" ],
 		[ "GENE003", "Gene 3", "ACC003", "TAIR" ]
 	]
-	acc_source_mapper = tbhelpers.row_value_mapper ( fun = source_extractor )
+	acc_source_rule = tbhelpers.row_value_rule ( fun = source_extractor )
 
 	gene_mapper = SparkDataFrameMapper (
-		id_mapper = ColumnValueMapper ( "gene id" ),
-		mapper_components = [
-			ColumnTripleMapper ( "gene name", "name" ),
-			khelpers.type_triple_mapper ( "Gene" ),
-			knetmaps.create_accession_tabmapper (
-				acc_source_mapper = acc_source_mapper,
-				acc_mapper = "accession"
+		id_rule = ColumnValueRule ( "gene id" ),
+		triple_rules = [
+			ColumnTripleRule ( "gene name", "name" ),
+			khelpers.type_triple_rule ( "Gene" ),
+			knetmaps.accession_triple_rule (
+				acc_source_rule = acc_source_rule,
+				acc_rule = "accession"
 			)
 		]
 	)
@@ -164,7 +164,7 @@ def test_add_accession_tabmapper_source_from_mapper ( spark_session: SparkSessio
 
 
 @pytest.mark.integration
-def test_add_accession_tabmapper_multiple_accessions ( spark_session: SparkSession ):
+def test_accession_triple_rule_multiple_accessions ( spark_session: SparkSession ):
 	data = [ [ "gene id", "gene name", "accession" ],
 		[ "GENE001", "Gene 1", "ACC001.1" ],
 		[ "GENE002", "Gene 2", "ACC003" ],
@@ -174,13 +174,13 @@ def test_add_accession_tabmapper_multiple_accessions ( spark_session: SparkSessi
 	acc_source = "ENSEMBL"
 
 	gene_mapper = SparkDataFrameMapper (
-		id_mapper = ColumnValueMapper ( "gene id" ),
-		mapper_components = [
-			ColumnTripleMapper ( "gene name", "name" ),
-			khelpers.type_triple_mapper ( "Gene" ),
-			knetmaps.create_accession_tabmapper (
-				acc_source_mapper = f"!{acc_source}",
-				acc_mapper = "accession"
+		id_rule = ColumnValueRule ( "gene id" ),
+		triple_rules = [
+			ColumnTripleRule ( "gene name", "name" ),
+			khelpers.type_triple_rule ( "Gene" ),
+			knetmaps.accession_triple_rule (
+				acc_source_rule = f"!{acc_source}",
+				acc_rule = "accession"
 			)
 		]
 	)
@@ -217,21 +217,21 @@ def test_add_accession_tabmapper_multiple_accessions ( spark_session: SparkSessi
 		.contains ( expected_pg_node )
 
 
-def test_data_source_triple_mapper ():
+def test_data_source_triple_rule ():
 	data_source = "ENSEMBL"
-	mapper = knetmaps.data_source_triple_mapper ( data_source )
+	rule = knetmaps.data_source_triple_rule ( data_source )
 	# TODO: add equivalence magic methods.
-	assert_that ( mapper, "data_source_triple_mapper() returns a ConstantTripleMapper" )\
-		.is_instance_of ( ConstantTripleMapper )
-	assert_that ( mapper.constant_value, "ConstantTripleMapper has the expected constant value" )\
+	assert_that ( rule, "data_source_triple_rule() returns a ConstantTripleRule" )\
+		.is_instance_of ( ConstantTripleRule )
+	assert_that ( rule.constant_value, "ConstantTripleRule has the expected constant value" )\
 		.is_equal_to ( data_source )
-	assert_that ( mapper.property, "ConstantTripleMapper has the expected property" )\
+	assert_that ( rule.property, "ConstantTripleRule has the expected property" )\
 		.is_equal_to ( "dataSources" )
 
 
-def test_data_source_triple_mapper_cache ():
+def test_data_source_triple_rule_cache ():
 	data_source = "ENSEMBL"
-	mapper1 = knetmaps.data_source_triple_mapper ( data_source )
-	mapper2 = knetmaps.data_source_triple_mapper ( data_source )
-	assert_that ( mapper1, "data_source_triple_mapper(), caching works" )\
-		.is_same_as ( mapper2 )
+	rule1 = knetmaps.data_source_triple_rule ( data_source )
+	rule2 = knetmaps.data_source_triple_rule ( data_source )
+	assert_that ( rule1, "data_source_triple_rule(), caching works" )\
+		.is_same_as ( rule2 )

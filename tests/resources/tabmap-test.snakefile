@@ -7,10 +7,10 @@ from pyspark.sql.types import IntegerType
 
 import ketl.helpers as khelpers
 import ketl.tabmap.helpers as tbhelpers
-from ketl.core import ConstantTripleMapper, PGElementType, SparkDataFrameTypes
+from ketl.core import ConstantTripleRule, PGElementType, SparkDataFrameTypes
 from ketl.io.core import pg_df_2_pg_jsonl, triples_2_pg_df
 from ketl.spark.utils import df_check_path, df_path
-from ketl.tabmap.core import (ColumnTripleMapper, ColumnValueMapper,
+from ketl.tabmap.core import (ColumnTripleRule, ColumnValueRule,
                               SparkDataFrameMapper, TabFileMapper)
 from ketl.tabmap.sample_config import ENCODING_MAPPER, PROTEINS_MAPPER
 
@@ -103,15 +103,15 @@ rule map_gene_tsv:
 		
 		"""
 		tb_mapper = TabFileMapper (
-			id_mapper = ColumnValueMapper ( column_id = "accession" ),	
-			mapper_components = [
-				ColumnTripleMapper ( column_id = "name", property = "hasGeneName" ),
-				ColumnTripleMapper ( "accession", "hasAccession" ),
-				ColumnTripleMapper ( "chromosome", "hasChromosomeId" ),
-				ColumnTripleMapper ( "begin", "hasChromosomeBegin" ),
-				ColumnTripleMapper ( "end", "hasChromosomeEnd" ),
-				khelpers.type_triple_mapper ( "Gene" ),
-				ConstantTripleMapper ( property = "source", constant_value = "SnakeTest" )
+			id_rule = ColumnValueRule ( column_id = "accession" ),	
+			triple_rules = [
+				ColumnTripleRule ( column_id = "name", property = "hasGeneName" ),
+				ColumnTripleRule ( "accession", "hasAccession" ),
+				ColumnTripleRule ( "chromosome", "hasChromosomeId" ),
+				ColumnTripleRule ( "begin", "hasChromosomeBegin" ),
+				ColumnTripleRule ( "end", "hasChromosomeEnd" ),
+				khelpers.type_triple_rule ( "Gene" ),
+				ConstantTripleRule ( property = "source", constant_value = "SnakeTest" )
 			],
 			spark_options = { "inferSchema": False }
 		)

@@ -3,7 +3,7 @@
 *This file was updated on 2026-12-22. Please keep this note up to date.*
 
 ## 1.0.0 (unreleased)
-* Gran renaming of component mappers (eg, `ValueMapper`, `RowTripleMapper`) into rules (to avoid confusion with data source mappers like `SparkDataFrameMapper`)
+* Grand renaming of component mappers (eg, `ValueMapper`, `RowTripleMapper`) into rules (to avoid confusion with data source mappers like `SparkDataFrameMapper`)
 
 
 ## 1.0.0.dev2 (2026-12-22)

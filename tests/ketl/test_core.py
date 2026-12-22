@@ -4,7 +4,7 @@ from assertpy import assert_that
 from pyspark.sql.types import IntegerType, StringType
 
 import ketl.helpers as khelpers
-from ketl.core import (ConstantTripleMapper, GraphProperty, GraphTriple,
+from ketl.core import (ConstantTripleRule, GraphProperty, GraphTriple,
                        JSONBasedValueConverter, SparkDataFrameTypes)
 
 log = logging.getLogger ( __name__ )
@@ -69,16 +69,16 @@ class TestValueConverters:
 		assert_that ( converter.unserialize ( None ), "None unserializes to None" ).is_none ()
 # /TestValueConverters
 
-class TestConstantPropertyMapper:
+class TestConstantTripleRule:
 	def test_basics ( self ):
 		const_prop = "hasHello"
 		const_value = "Hello, World!"
-		const_mapper = ConstantTripleMapper ( const_prop, const_value )
+		const_rule = ConstantTripleRule ( const_prop, const_value )
 
 		triple_id = "N001"
-		triple = const_mapper.triple ( triple_id )
+		triple = const_rule.triple ( triple_id )
 
-		assert_that ( triple, "ConstantTripleMapper.triple() returns a GraphTriple" ).is_instance_of ( GraphTriple )
+		assert_that ( triple, "ConstantTripleRule.triple() returns a GraphTriple" ).is_instance_of ( GraphTriple )
 		assert_that ( triple.id, "Triple ID is as expected" ).is_equal_to ( triple_id )
 		assert_that ( triple.key, "Triple key is as expected" ).is_equal_to ( const_prop )
 		assert_that ( triple.value, "Triple value is as expected" ).is_equal_to ( const_value )
@@ -87,45 +87,45 @@ class TestConstantPropertyMapper:
 		"""TODO: Does this edge case make sense?"""
 		const_prop = "hasNothing"
 		const_value = None
-		const_mapper = ConstantTripleMapper ( const_prop, const_value )
+		const_rule = ConstantTripleRule ( const_prop, const_value )
 
 		triple_id = "N001"
-		triple = const_mapper.triple ( triple_id )
+		triple = const_rule.triple ( triple_id )
 
-		assert_that ( triple, "ConstantTripleMapper.triple() returns None for None value" ).is_none ()
+		assert_that ( triple, "ConstantTripleRule.triple() returns None for None value" ).is_none ()
 
 	def test_empty_string_value ( self ):
 		const_prop = "hasEmptyString"
 		const_value = ""
-		const_mapper = ConstantTripleMapper ( const_prop, const_value )
+		const_rule = ConstantTripleRule ( const_prop, const_value )
 
 		triple_id = "N001"
-		triple = const_mapper.triple ( triple_id, converter = JSONBasedValueConverter() )
+		triple = const_rule.triple ( triple_id, converter = JSONBasedValueConverter() )
 
 		assert_that ( 
 			triple,
-			"ConstantTripleMapper.triple() returns None for empty strings that are serialised to None"
+			"ConstantTripleRule.triple() returns None for empty strings that are serialised to None"
 		).is_none ()
 
-	def test_type_triple_mapper ( self ):
+	def test_type_triple_rule ( self ):
 		type_label = "TestType"
-		const_mapper = khelpers.type_triple_mapper ( type_label )
+		const_rule = khelpers.type_triple_rule ( type_label )
 
 		triple_id = "N001"
-		triple = const_mapper.triple ( triple_id )
+		triple = const_rule.triple ( triple_id )
 
-		assert_that ( triple, "ConstantTripleMapper.for_type().triple() returns a GraphTriple" ).is_instance_of ( GraphTriple )
+		assert_that ( triple, "ConstantTripleRule.for_type().triple() returns a GraphTriple" ).is_instance_of ( GraphTriple )
 		assert_that ( triple.id, "Triple ID is as expected" ).is_equal_to ( triple_id )
 		assert_that ( triple.key, "Triple key is as expected" ).is_equal_to ( GraphTriple.TYPE_KEY )
 		assert_that ( triple.value, "Triple value is as expected" ).is_equal_to ( type_label )
 
-	def test_type_triple_mapper_cache ( self ):
+	def test_type_triple_rule_cache ( self ):
 		type_label = "TestType"
-		const_mapper1 = khelpers.type_triple_mapper ( type_label )
-		const_mapper2 = khelpers.type_triple_mapper ( type_label )
+		const_rule1 = khelpers.type_triple_rule ( type_label )
+		const_rule2 = khelpers.type_triple_rule ( type_label )
 
-		assert_that ( const_mapper1, "type_triple_mapper(), the caching works" ).is_equal_to ( const_mapper2 )
-# /TestConstantPropertyMapper
+		assert_that ( const_rule1, "type_triple_rule(), the caching works" ).is_equal_to ( const_rule2 )
+# /TestConstantTripleRule
 
 
 class TestSparkDataFrameTypes:
