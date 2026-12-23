@@ -12,7 +12,7 @@ from pyspark.sql import DataFrame, SparkSession
 
 import ketl.helpers as khelpers
 import ketl.tabmap.helpers as tbhelpers
-from ketl.core import GraphProperty
+from ketl.core import GraphTriple
 from ketl.spark.utils import df_load
 from ketl.tabmap.core import (ColumnTripleRule, ColumnValueRule,
                               GenericTabFileMapper, SparkDataFrameMapper,
@@ -39,13 +39,13 @@ def test_df_mappers_chain (
 		df_gene_name = triples_df.filter ( f"id = '{acc}' AND key = 'name' AND value = '\"{name}\"'" )
 		assert_that ( df_gene_name.count (), f"Gene {acc} found" ).is_equal_to ( 1 )
 		
-		df_gene_type = triples_df.filter ( f"id = '{acc}' AND key = '{GraphProperty.TYPE_KEY}' AND value = 'Gene'" )
+		df_gene_type = triples_df.filter ( f"id = '{acc}' AND key = '{GraphTriple.TYPE_KEY}' AND value = 'Gene'" )
 		assert_that ( df_gene_type.count (), f"Gene {acc} type found" ).is_equal_to ( 1 )
 
 		df_go = triples_df.filter ( f"id = '{go_acc}' AND key = 'label' AND value = '\"{go_label}\"'" )
 		assert_that ( df_go.count (), f"GO {go_acc} found" ).is_equal_to ( 1 )
 
-		df_go_type = triples_df.filter ( f"id = '{go_acc}' AND key = '{GraphProperty.TYPE_KEY}' AND value = 'GOTerm'" )
+		df_go_type = triples_df.filter ( f"id = '{go_acc}' AND key = '{GraphTriple.TYPE_KEY}' AND value = 'GOTerm'" )
 		assert_that ( df_go_type.count (), f"GO {go_acc} type found" ).is_equal_to ( 1 )
 
 		row_dict = dict ( zip ( tsv_data [ 0 ], row ) )
@@ -56,11 +56,11 @@ def test_df_mappers_chain (
 		assert_that ( df_link.count (), f"Link {link_id} found" ).is_equal_to ( 3 )
 
 		# Check the link type, from, to
-		df_link_type = df_link.filter ( f"id = '{link_id}' AND key = '{GraphProperty.TYPE_KEY}' AND value = 'hasFunction'" )
+		df_link_type = df_link.filter ( f"id = '{link_id}' AND key = '{GraphTriple.TYPE_KEY}' AND value = 'hasFunction'" )
 		assert_that ( df_link_type.count (), f"Link {link_id} type found" ).is_equal_to ( 1 )
-		df_link_from = df_link.filter ( f"id = '{link_id}' AND key = '{GraphProperty.FROM_KEY}' AND value = '{acc}'" )
+		df_link_from = df_link.filter ( f"id = '{link_id}' AND key = '{GraphTriple.FROM_KEY}' AND value = '{acc}'" )
 		assert_that ( df_link_from.count (), f"Link {link_id} from found" ).is_equal_to ( 1 )
-		df_link_to = df_link.filter ( f"id = '{link_id}' AND key = '{GraphProperty.TO_KEY}' AND value = '{go_acc}'" )
+		df_link_to = df_link.filter ( f"id = '{link_id}' AND key = '{GraphTriple.TO_KEY}' AND value = '{go_acc}'" )
 		assert_that ( df_link_to.count (), f"Link {link_id} to found" ).is_equal_to ( 1 )
 
 

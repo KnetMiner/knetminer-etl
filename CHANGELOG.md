@@ -3,7 +3,8 @@
 *This file was updated on 2026-12-22. Please keep this note up to date.*
 
 ## 1.0.0 (unreleased)
-* Grand renaming of component mappers (eg, `ValueMapper`, `RowTripleMapper`) into rules (to avoid confusion with data source mappers like `SparkDataFrameMapper`)
+* Grand renaming of component mappers (eg, `ValueMapper`, `RowTripleMapper`) into rules (to avoid confusion with data source mappers like `SparkDataFrameMapper`).
+* `GraphProperty` merged into `GraphTriple`, due to the former being not very useful.
 
 
 ## 1.0.0.dev2 (2026-12-22)

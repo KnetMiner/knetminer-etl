@@ -18,47 +18,30 @@ from pyspark.sql.types import DataType
 
 
 @dataclass ( frozen = True )
-class GraphProperty:
+class GraphTriple:
 	"""
-	Core data structure to represent a knowledge graph node property or relationship property.
+	Core data structure to represent a knowledge graph node property or relationship property, 
+	together with the ID of the node or relationship it belongs to.
 
-	
-	# Attributes:
-	
+	## Attributes
+
+	- `id (str)`: The node or relationship ID.
 	- `key (str)`: The property key/name.
-
 	- `value (Any)`: The property value. **WARNING**: in most of the KETL componenents, this
 	stores a string/JSON representation of the actual value, as required by Spark DataFrames.
-	This is not a `GraphProperty` requirement or `GraphTriple` requirement, just how we use these
-	structures in most cases. See :class:`ketl.JSONBasedValueConverter`. This applies to regular 
-	properties ONLY, not to special keys like :py:attr:`ketl.GraphProperty.TYPE_KEY`.
+	This is not a `GraphTriple` requirement, just how we use this structure in most cases. 
+	See :class:`ketl.JSONBasedValueConverter`. This applies to regular properties ONLY, not to 
+	special keys like :py:attr:`ketl.GraphTriple.TYPE_KEY`.
 	"""
 
 	TYPE_KEY = "@type"
-	""""
+	"""
 	Represents the node label/type or relationship type
 	"""
 
 	FROM_KEY, TO_KEY = "@from", "@to"
 	"""
 	Represent the relationship keys used for the endpoint nodes
-	"""
-
-	key: str
-	value: Any
-
-
-@dataclass ( frozen = True )
-class GraphTriple ( GraphProperty ):
-	"""
-	Core data structure to represent a knowledge graph property plus the ID of the node or relationship
-	it belongs to.
-
-	## Attributes
-	- `id (str)`: The node or relationship ID.
-
-	- key/value inherited from :class:`ketl.GraphProperty`. As said above, values are usually stored
-	as string/JSON representations.
 	"""
 
 	ID_KEY = "id"
@@ -76,11 +59,8 @@ class GraphTriple ( GraphProperty ):
 	"""
 
 	id: str
-
-	def __init__ ( self, id: str, key: str, value: Any ):
-		object.__setattr__ ( self, 'id', id )
-		object.__setattr__ ( self, 'key', key )
-		object.__setattr__ ( self, 'value', value )	
+	key: str
+	value: Any
 
 	def __repr__ ( self ) -> str:
 		return f"GraphTriple(id={self.id}, key={self.key}, value={self.value})"
@@ -214,7 +194,7 @@ class ValueRuleABC ( ABC ):
 		mapped value through the converter's `serialize()` method as the last step before returning it. 
 		A converter is needed for KETL components (eg, the Spark-based ones) that require string representations 
 		of triples about property values, while other triple components (eg, :attr:`GraphTriple.ID_KEY` ) or triple types 
-		(eg, node/edge :attr:`GraphProperty.TYPE_KEY` triples) don't require such serialisation.
+		(eg, node/edge :attr:`GraphTriple.TYPE_KEY` triples) don't require such serialisation.
 
 		See also :meth:`with_value_wrapper`, which replaces the initial `value()` with new transformations.
 		"""
@@ -267,7 +247,7 @@ class ValueRuleABC ( ABC ):
 
 class PropertyRuleMixin ( ABC ):
 	"""
-	Mixin for rules that map to :class:`ketl.GraphProperty` or :class:`ketl.GraphTriple`.
+	Mixin for rules that map to :class:`ketl.GraphTriple`.
 
 	The purpose of this is to mark a rule that owns the :attr:`property` attribute.
 	"""
@@ -296,7 +276,7 @@ class ConstantTripleRule ( ValueRuleABC, PropertyRuleMixin ):
 	A :class:`ValueRuleABC` to add constant value properties to a knowledge graph.
 
 	An example of where this is useful is when you are generating nodes or relationships all 
-	having the same :py:attr:`ketl.GraphProperty.TYPE_KEY`.
+	having the same :py:attr:`ketl.GraphTriple.TYPE_KEY`.
 
 	We manage constants through this rule, so that we can ensure the serialisation and pre-serialisation
 	of configured Python data types (or custom types).

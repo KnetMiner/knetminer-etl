@@ -10,7 +10,7 @@ from pyspark.sql import functions as F
 from pyspark.sql.types import Row
 from pyspark import RDD
 
-from ketl.core import (GraphProperty, JSONBasedValueConverter, PGElementType,
+from ketl.core import (GraphTriple, JSONBasedValueConverter, PGElementType,
                        ValueConverter)
 from ketl.spark.utils import df_load, df_save
 
@@ -39,12 +39,12 @@ def triples_2_pg_df (
 	## Returns:
 	A data frame reflecting the structure of PG-Format, ie, with the columns:
 
-	- `type` (string): either `PGElementType.NODE` or `PGElementType.EDGE`, populated based on the presence of :py:attr:`ketl.GraphProperty.FROM_KEY` 
+	- `type` (string): either `PGElementType.NODE` or `PGElementType.EDGE`, populated based on the presence of :py:attr:`ketl.GraphTriple.FROM_KEY` 
 		in the input triples. TODO: as said in other comments, we still need to validate both from/to are present.
 	- `id` (string): from `triples_df.id`
-	- `labels` (string array): an array, populated with the merge from triples_df.key == :py:attr:`ketl.GraphProperty.TYPE_KEY` values
+	- `labels` (string array): an array, populated with the merge from triples_df.key == :py:attr:`ketl.GraphTriple.TYPE_KEY` values
 	- `from` (string), `to` (string): present when triples_type is `PGElementType.EDGE`, and values taken from 
-		`triples_df.key` == :attr:`ketl.GraphProperty.FROM_KEY`|:attr:`ketl.GraphProperty.TO_KEY`. 
+		`triples_df.key` == :attr:`ketl.GraphTriple.FROM_KEY`|:attr:`ketl.GraphTriple.TO_KEY`. 
 		An error is raised if these are missing or there are multiple values for any set of triples 
 		sharing an 'id'.
 	- `properties` (dictionary): a dictionary with all the other properties, with the map values being all lists of unique values
@@ -58,13 +58,13 @@ def triples_2_pg_df (
 	log.info ( f"Converting triples to PG-Format DataFrame" )
 
 	# The DF that collects the node labels/types
-	type_df = triples_df.filter ( F.col ( "key" ) == GraphProperty.TYPE_KEY )
+	type_df = triples_df.filter ( F.col ( "key" ) == GraphTriple.TYPE_KEY )
 	type_labels_df = type_df.groupBy ( "id" ).agg ( F.collect_set ( "value" ).alias ( "labels" ) )
 
 	# The DFs about 'from' and 'to'. This are always created, later the element 'type' is 
 	# established based on their presence.
-	from_df = triples_df.filter ( F.col ( "key" ) == GraphProperty.FROM_KEY )
-	to_df = triples_df.filter ( F.col ( "key" ) == GraphProperty.TO_KEY )
+	from_df = triples_df.filter ( F.col ( "key" ) == GraphTriple.FROM_KEY )
+	to_df = triples_df.filter ( F.col ( "key" ) == GraphTriple.TO_KEY )
 	from_values_df = from_df.groupBy ( "id" ).agg ( F.first ( "value" ).alias ( "from" ) )
 	to_values_df = to_df.groupBy ( "id" ).agg ( F.first ( "value" ).alias ( "to" ) )
 
@@ -73,7 +73,7 @@ def triples_2_pg_df (
 
 	# 1 Filter property rows
 	properties_rows = triples_df.filter (
-		~F.col ( "key" ).isin ( GraphProperty.TYPE_KEY, GraphProperty.FROM_KEY, GraphProperty.TO_KEY )
+		~F.col ( "key" ).isin ( GraphTriple.TYPE_KEY, GraphTriple.FROM_KEY, GraphTriple.TO_KEY )
 	)
 
 	# 2. Agggregate them per node/edge and per property key

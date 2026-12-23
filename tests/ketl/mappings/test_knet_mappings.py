@@ -7,7 +7,7 @@ from pyspark.sql import SparkSession
 import ketl.helpers as khelpers
 import ketl.mappings.knetminer as knetmaps
 import ketl.tabmap.helpers as tbhelpers
-from ketl.core import (ConstantTripleRule, GraphProperty, GraphTriple,
+from ketl.core import (ConstantTripleRule, GraphTriple,
                        PGElementType, ValueConverter)
 from ketl.io.core import pg_df_2_pg_jsonl, triples_2_pg_df
 from ketl.tabmap.core import (ColumnTripleRule, ColumnValueRule,
@@ -51,7 +51,7 @@ def test_accession_triple_rule ( spark_session: SparkSession ):
 		# Type is still set
 		assert_that (
 			df_gene_triples.filter ( 
-				f"{GraphTriple.ID_KEY} = '{gene_id}' AND key = '{GraphProperty.TYPE_KEY}' AND value = 'Gene'"
+				f"{GraphTriple.ID_KEY} = '{gene_id}' AND key = '{GraphTriple.TYPE_KEY}' AND value = 'Gene'"
 			).collect (),
 			f"#{gene_id} has the expected type"
 		).is_length ( 1 )

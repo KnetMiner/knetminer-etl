@@ -4,28 +4,17 @@ from assertpy import assert_that
 from pyspark.sql.types import IntegerType, StringType
 
 import ketl.helpers as khelpers
-from ketl.core import (ConstantTripleRule, GraphProperty, GraphTriple,
+from ketl.core import (ConstantTripleRule, GraphTriple,
                        JSONBasedValueConverter, SparkDataFrameTypes)
 
 log = logging.getLogger ( __name__ )
 
-class TestGraphProperty:
-	def test_basics ( self ):
-		# As said in the docstring, values will be stored with their JSON representations.
-		# While this is not a GraphProperty requirement, we write tests with this convention, 
-		# for sake of clarity.
-		attrs = { "key": "name", "value": '"Gene A001"' }
-		n = GraphProperty ( *attrs.values () )
-		for a, v in attrs.items ():
-			# self.assertEqual ( eval ( f"n.{a}" ), v, f"Attribute {a} mismatch" )
-			assert_that ( eval ( f"n.{a}" ), f"The GraphProperty '{a}' has the expected value" )\
-				.is_equal_to ( v )
-# /TestGraphProperty
-
-
 class TestGraphTriple:
 	def test_basics ( self ):
-		attrs = { GraphTriple.ID_KEY: "A001", "key": "name", "value": "Gene A001" }
+		# As said in the docstring, values will be stored with their JSON representations.
+		# While this is not a GraphTriple requirement, we write tests with this convention,
+		# for sake of clarity.
+		attrs = { GraphTriple.ID_KEY: "A001", "key": "name", "value": '"Gene A001"' }
 		n = GraphTriple ( *attrs.values () )
 		for a, v in attrs.items ():
 			assert_that ( eval ( f"n.{a}" ), f"The GraphTriple '{a}' has the expected value" ).is_equal_to ( v )
