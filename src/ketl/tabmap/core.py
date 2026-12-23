@@ -11,7 +11,7 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql.types import StringType, StructField, StructType
 
 import ketl.helpers as khelper
-from ketl.core import (ConstantTripleRule, DataSourceMapperBase, GraphTriple, PropertyRuleMixin,
+from ketl.core import (ConstantTripleRule, DataSourceMapperBase, GraphTriple, TripleRuleMixin,
                        SparkDataFrameTypes, ValueConverter, ValueRuleABC)
 from ketl.spark.utils import df_save
 
@@ -80,11 +80,11 @@ class RowValueRule ( ValueRuleABC ):
 # /RowValueRule
 
 
-class RowTripleRule ( RowValueRule, PropertyRuleMixin ):
+class RowTripleRule ( RowValueRule, TripleRuleMixin ):
 	"""
-	Row-oriented property rule (Abstract class).
+	Row-oriented triple rule (Abstract class).
 	
-	This is similar to :class:`ketl.PropertyRuleMixin`, and it can be used to make graph triple
+	This is similar to :class:`ketl.TripleRuleMixin`, and it can be used to make graph triple
 	rules from tabular row value rules.
 	"""
 	def __init__ ( 
@@ -93,7 +93,7 @@ class RowTripleRule ( RowValueRule, PropertyRuleMixin ):
 	):
 		"""
 		For details about the parameters, see :class:`ketl.tabmap.RowValueRule` 
-		and :class:`ketl.PropertyRuleMixin`.
+		and :class:`ketl.TripleRuleMixin`.
 		"""
 		super().__init__ ()
 		self._init_property ( property )

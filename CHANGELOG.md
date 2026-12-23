@@ -5,6 +5,7 @@
 ## 1.0.0 (unreleased)
 * Grand renaming of component mappers (eg, `ValueMapper`, `RowTripleMapper`) into rules (to avoid confusion with data source mappers like `SparkDataFrameMapper`).
 * `GraphProperty` merged into `GraphTriple`, due to the former being not very useful.
+* Similarly, `PropertyRuleMixin` was renamed to `TripleRuleMixin`.
 
 
 ## 1.0.0.dev2 (2026-12-22)

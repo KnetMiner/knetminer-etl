@@ -8,7 +8,7 @@ from typing import Any
 
 import pandas as pd
 
-from ketl.core import (ConstantTripleRule, GraphTriple, PropertyRuleMixin,
+from ketl.core import (ConstantTripleRule, GraphTriple, TripleRuleMixin,
                        ValueConverter)
 
 
@@ -37,7 +37,7 @@ def string_value_wrapper ( prefix: str = "", postfix: str = "" ) -> Callable[ [d
 	
 	return wrapper
 
-def converter_if_needed ( property: str | PropertyRuleMixin, converter: ValueConverter|None = None ) -> ValueConverter | None:
+def converter_if_needed ( property: str | TripleRuleMixin, converter: ValueConverter|None = None ) -> ValueConverter | None:
 	"""
 	Helper to return a converter for property keys that aren't special keys (eg, ID) and are likely
 	to be used with custom node/edge properties.
@@ -45,10 +45,10 @@ def converter_if_needed ( property: str | PropertyRuleMixin, converter: ValueCon
 	If the converter is omitted, it uses the default (when necessary), returned by 
 	:meth:`ketl.core.ValueConverter.get_default()`.
   """
-	if isinstance ( property, PropertyRuleMixin ):
+	if isinstance ( property, TripleRuleMixin ):
 		property = property.property
 	if not property:
-		raise ValueError ( "converter_if_needed() requires a non-empty property key or a PropertyRuleMixin" )
+		raise ValueError ( "converter_if_needed() requires a non-empty property key or a TripleRuleMixin" )
 	if property in ( GraphTriple.ID_KEY, GraphTriple.TYPE_KEY, GraphTriple.FROM_KEY, GraphTriple.TO_KEY ):
 		return None
 	return converter or ValueConverter.get_default ()

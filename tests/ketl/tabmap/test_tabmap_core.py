@@ -187,7 +187,7 @@ class TestRowTripleRule:
 			"with_value_wrapper() returns the expected triple"
 		).is_equal_to ( expected_triple )
 		
-# /TestRowTripleRuleMixin
+# /TestRowTripleRule
 
 
 class TestColumnValueRule:

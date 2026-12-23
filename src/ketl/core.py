@@ -245,11 +245,11 @@ class ValueRuleABC ( ABC ):
 		return self
 
 
-class PropertyRuleMixin ( ABC ):
+class TripleRuleMixin ( ABC ):
 	"""
-	Mixin for rules that map to :class:`ketl.GraphTriple`.
+	Mixin for rules that produce :class:`ketl.GraphTriple` instances, through :meth:`triple`.
 
-	The purpose of this is to mark a rule that owns the :attr:`property` attribute.
+	It also marks a rule that owns the :attr:`property` attribute (the triple key).
 	"""
 
 	def _init_property ( self, property: str ):
@@ -262,7 +262,7 @@ class PropertyRuleMixin ( ABC ):
 	@abstractmethod
 	def triple ( self, triple_id: str, *args, **kwargs ) -> GraphTriple|None:
 		"""
-		Placeholder to indicate the ability of a property rule to produce a triple from a
+		Placeholder to indicate the ability of a triple rule to produce a triple from a
 		node/relationship ID and possibly a value.
 
 		Similarly to :meth:`ValueRuleABC.value`, this abstract signature has a generic list of parameter and 
@@ -271,7 +271,7 @@ class PropertyRuleMixin ( ABC ):
 
 
 
-class ConstantTripleRule ( ValueRuleABC, PropertyRuleMixin ):
+class ConstantTripleRule ( ValueRuleABC, TripleRuleMixin ):
 	"""
 	A :class:`ValueRuleABC` to add constant value properties to a knowledge graph.
 
@@ -334,6 +334,8 @@ class SparkDataFrameTypes:
 	For the moment, we only provide a way to cast columns to specific Spark data types, in case
 	the automatic inference of the schema doesn't work.
 
+	This class is here because it might be reused in non-Spark targets, to tell info about target
+	types by leveraging Spark dta types.
 	"""
 
 	@dataclass ( frozen = True )
