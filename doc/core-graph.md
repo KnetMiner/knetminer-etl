@@ -1,4 +1,4 @@
-# Graph Triple Representation in KnetMiner ETL
+# Graph Triple Representation in KnetMiner ETL (KETL)
 
 TODO, outline:
 
@@ -7,6 +7,7 @@ TODO, outline:
 * KETL mappers convert various sources to triples
  
 
-## Mappers
-* A major function in KETL is mapping data sources to triples. This is achieved through data source mappers (`DataSourceMapperBase` and its descendants, eg, `SparkDataFrameMapper`, `TabFileMapper`), which map a whole data source.
-* Data source mappers are built with mapping rules (`ValueRuleABC` and its descendants, eg, `ColumnTripleRule`, `ConstantTripleRule`), which map single units of data, eg, a column value in a row, to values or triples. At the moment, 
+## Mappers and Rules
+* A major function in KETL is mapping data sources to triples. This is achieved through data source mappers (`DataSourceMapperBase` and its descendants, eg, `SparkDataFrameMapper`, `TabFileMapper`). A data source mapper is...
+* Data source mappers are built with mapping rules (`ValueRuleABC` and its descendants, eg, `ColumnTripleRule`, `ConstantTripleRule`). A mapping rule is...
+* At the moment, KETL is focused on tabular data and Spark data frames...

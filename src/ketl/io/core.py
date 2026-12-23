@@ -39,15 +39,15 @@ def triples_2_pg_df (
 	## Returns:
 	A data frame reflecting the structure of PG-Format, ie, with the columns:
 
-	- type (string): either `PGElementType.NODE` or `PGElementType.EDGE`, populated based on the presence of :py:attr:`ketl.GraphProperty.FROM_KEY` 
+	- `type` (string): either `PGElementType.NODE` or `PGElementType.EDGE`, populated based on the presence of :py:attr:`ketl.GraphProperty.FROM_KEY` 
 		in the input triples. TODO: as said in other comments, we still need to validate both from/to are present.
-	- id (string): from triples_df.id
-	- labels (string array): an array, populated with the merge from triples_df.key == :py:attr:`ketl.GraphProperty.TYPE_KEY` values
-	- from (string), to (string): present when triples_type is `PGElementType.EDGE`, and values taken from 
-		triples_df.key == :py:attr:`ketl.GraphProperty.FROM_KEY`|:py:attr:`ketl.GraphProperty.TO_KEY`. 
+	- `id` (string): from `triples_df.id`
+	- `labels` (string array): an array, populated with the merge from triples_df.key == :py:attr:`ketl.GraphProperty.TYPE_KEY` values
+	- `from` (string), `to` (string): present when triples_type is `PGElementType.EDGE`, and values taken from 
+		`triples_df.key` == :attr:`ketl.GraphProperty.FROM_KEY`|:attr:`ketl.GraphProperty.TO_KEY`. 
 		An error is raised if these are missing or there are multiple values for any set of triples 
 		sharing an 'id'.
-	- properties: a dictionary with all the other properties, with the map values being all lists of unique values
+	- `properties` (dictionary): a dictionary with all the other properties, with the map values being all lists of unique values
 		(internally collected as sets), and all values still being string representations/serializations of
 		the actual values. These are unserialised by :func:`ketl.pg_df_2_pgjsonl`.
 	"""

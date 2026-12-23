@@ -3,6 +3,8 @@ KnetMiner ETL Tools
 
 `ketl.*` is the root for a set of modules that we use to build KnetMiner knowledge graphs (KG).
 Much of the implemented functionality is based on Spark.
+
+The core module has basic interfaces and functions
 """
 
 import json
@@ -27,7 +29,7 @@ class GraphProperty:
 
 	- `value (Any)`: The property value. **WARNING**: in most of the KETL componenents, this
 	stores a string/JSON representation of the actual value, as required by Spark DataFrames.
-	This is not a GraphProperty requirement or GraphTriple requirement, just how we use these
+	This is not a `GraphProperty` requirement or `GraphTriple` requirement, just how we use these
 	structures in most cases. See :class:`ketl.JSONBasedValueConverter`. This applies to regular 
 	properties ONLY, not to special keys like :py:attr:`ketl.GraphProperty.TYPE_KEY`.
 	"""
@@ -69,7 +71,8 @@ class GraphTriple ( GraphProperty ):
 
 	DATAFRAME_SCHEMA_LIST = [ ID_KEY, "key", "value" ]
 	"""
-	The list of columns usually used in a Spark or Pandas DataFrame to represent a list of triples.
+	The list of columns usually used to represent a list of triples. Spark or Pandas represent triples
+	as :class:`DataFrame` instances with these values as column headers.
 	"""
 
 	id: str
@@ -102,7 +105,7 @@ class ValueConverter ( ABC ):
 
 	## Attributes:
 
-	- `name`: The converter name (usually the class name).
+	- `name`: The converter name (usually the class name). Used for debugging and alike.
 
 	TODO: this could be a Python protocol.
 	"""
@@ -113,16 +116,8 @@ class ValueConverter ( ABC ):
 	@abstractmethod
 	def serialize ( self, v: Any ) -> str | None:
 		"""
-		Serialises the input into a string representation, to be used by the Spark components that
-		the KETL uses.
-
-		Initially, we had a default implementation that called the :attr:`pre_serializer`. 
-		However, this isn't good, since the method should return a string, while the pre-serialiser 
-		returns Any type.
-
-		So, now we don't have any default implementation, use `self.pre_serialize()` when you extend 
-		this method (which should be always needed), to convert the value coming from the pre-serialiser
-		into a string representation, and based on the specific converter you're defining.
+		Serialises the input into a string representation, to be used by KETL components for internal
+		representation. Eg, Spark :class:`DataFrame` stores values serialised this way.
 		"""
 
 	@abstractmethod
@@ -154,17 +149,23 @@ class JSONBasedValueConverter ( ValueConverter ):
 	"""
 	JSON-based value converter for KETL.
 
-	This uses :func:`json.dumps` and :func:`json.loads` to serialise/unserialise values to/from string 
-	representations.
+	This uses :func:`json.dumps` and :func:`json.loads` to serialise/unserialise values to/from 
+	JSON string representations.
 
-	We usually set this as a default, which means, for instance, that all the strings in a
-	:class:`GraphTriple` data frame are quoted with '"'.
+	We usually set this as a default, which means, for instance, that all the string properties 
+	in a :class:`GraphTriple` data frame are quoted with '"'.
+
+	### empty and `None` values:
+	* None and empty (eg, "") values are serialised to None and triple builders usually ignore them
+	* If the `dumps` yields a None/empty value for some reason, None is returned here as well.
+	* Similarly if :meth:`unserialize` gets a None/empty value, it returns back a None.
 	"""
 
 	def serialize ( self, v: Any ) -> str | None:
+		"""See the class description for details."""
 		if v is None: return None
 		# Saving empty values isn't worth
-		if isinstance ( v, str ) and v == "": return None
+		if v == "": return None
 		result = json.dumps ( v )
 		# Ditto
 		if result is None or result == "": return None
@@ -173,7 +174,9 @@ class JSONBasedValueConverter ( ValueConverter ):
 	def unserialize ( self, s: str ) -> Any:
 		"""See the class description for details."""
 		if s is None: return None
-		return json.loads ( s )
+		result = json.loads ( s )
+		if result == "": return None
+		return result
 
 
 
@@ -204,12 +207,14 @@ class ValueRuleABC ( ABC ):
 		Abstract reference to the method that does the mapping job. This takes parameters from some source
 		(eg, a row dictionary) and returns the mapped value.
 		
-		A subclass's override should set the actual signature, **however** it should include the `converter`
+		A subclass's override should set the actual signature as it wants. **However** it should include the `converter`
 		parameter in the named arguments (last one is recommended), with None default and type :class:`ketl.ValueConverter`.
 
 		If a converter is provided in a call, then the method must first do the mapping and then massage the
 		mapped value through the converter's `serialize()` method as the last step before returning it. 
-		This is because some KETL components (eg, the Spark-based ones) require string representations of values.
+		A converter is needed for KETL components (eg, the Spark-based ones) that require string representations 
+		of triples about property values, while other triple components (eg, :attr:`GraphTriple.ID_KEY` ) or triple types 
+		(eg, node/edge :attr:`GraphProperty.TYPE_KEY` triples) don't require such serialisation.
 
 		See also :meth:`with_value_wrapper`, which replaces the initial `value()` with new transformations.
 		"""
