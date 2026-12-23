@@ -44,7 +44,7 @@ class RowValueRule ( ValueRuleABC ):
 
 		If `converter` is set, the method turns an initial value into a serialised string (see the docstring
 		of :class:`ketl.ValueConverter`). This should be set for regular properties and not for 
-		properties like node IDs.
+		properties like node :attr:`ketl.GraphTriple.ID_KEY` or edge :attr:`ketl.GraphTriple.TYPE_KEY`.
 
 		The method can be affected by :meth:`with_value_wrapper` (again, see `ValueRuleABC`).
 		"""
@@ -426,6 +426,11 @@ class SparkDataFrameMapper ( SparkDataFrameMapperBase ):
 		return self
 	
 	def _init_row_rule_keys ( self, df: DataFrame ) -> None:
+		"""
+		If :attr:`use_column_ids` is set, this initialises :attr:`_row_rule_keys` with the union of all the column IDs
+		used by the row rules and the ID rule. Otherwise, it uses all the columns in the input `DataFrame`. 
+		This is used by :meth:`_map` to project the input DataFrame to only the columns that are needed by the mapping rules.
+		"""
 		if not self.use_column_ids:
 			# We use all the columns, so we just take them from the DF schema.
 			self._row_rule_keys = df.schema.names
@@ -632,12 +637,10 @@ class GenericTabFileMapper:
 		## Parameters:
 
 		- spark: it needs a Spark session to work with. This is passed to :fun:`df_load_from_tab_file`. 
-
 		- file_path: the path to the input tabular file (CSV/TSV). Passed to :fun:`df_load_from_tab_file`.
-
 		- out_path: if given, the mapped data frame is saved (eg, as parquet) using the checkpointing	functions 
-		  in `ketl.spark.utils`, as an intermediate that allows for building incremental workflows in Snakemake or
-			similar frameworks. This is achieved by calling `self.data_frame_mapper.map()`
+		  in `ketl.spark.utils`, as an intermediate that allows for building incremental workflows in `Snakemake` 
+			or similar frameworks. This is achieved by calling `self.data_frame_mapper.map()`
 		"""
 
 		df = self.tab_file_loader.load_data_frame ( spark, file_path )
@@ -671,12 +674,9 @@ class TabFileMapper ( GenericTabFileMapper ):
 	):
 		"""
 		## Parameters:
-		 
 		- id_rule, triple_rules: passed to :class:`ketl.tabmap.SparkDataFrameMapper`, 
 		  to map the file columns to triples.
-
 		- spark_options: see the :class:`ketl.tabmap.GenericTabFileMapper` constructor.
-			
 		"""
 
 		self.data_frame_mapper = SparkDataFrameMapper ( 
