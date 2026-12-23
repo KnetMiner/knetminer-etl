@@ -1,6 +1,6 @@
 # Graph Triple Representation in KnetMiner ETL (KETL)
 
-TODO, outline:
+TODO, write the doc, with this outline:
 
 ## Graph Triples
 * A graph is made of `GraphTriple` instances. Inspired by RDF, a triple is a node or edge ID and an attached named property...

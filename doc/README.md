@@ -12,3 +12,8 @@ At the moment, the KnetMiner ETL tools has the following components.
 * A [Neo4j PG-JSONL data loader](neoloader.md)
 * [SnakeMake helpers and examples](snakemake.md), showing how to use KETL tools to compose ETL pipelines that are progressive and can work on distributed systems, such as HPC clusters or clouds.
 
+## A mini tutorial
+
+## More details
+
+* Value converters
