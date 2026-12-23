@@ -3,7 +3,7 @@ from assertpy import assert_that
 from pyspark.errors import AnalysisException
 from pyspark.sql import SparkSession
 
-from ketl.filtering import df_filter_unlinked_rows
+from ketl.spark.filtering import df_filter_unlinked_rows
 
 
 @pytest.mark.integration
